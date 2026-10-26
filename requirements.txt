@@ -1,0 +1,5 @@
+requests
+gtfs-realtime-bindings
+azure-eventhub
+pytest
+ruff
