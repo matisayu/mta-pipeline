@@ -21,3 +21,4 @@ crash.log
 
 # Databricks
 .databricks/
+infra/backend.hcl
