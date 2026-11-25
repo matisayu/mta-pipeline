@@ -1,5 +1,7 @@
+azure-functions
+azure-identity
+azure-storage-blob
 requests
-gtfs-realtime-bindings
-azure-eventhub
-pytest
-ruff
+# Pinned below 3.0. Version 3 was generated with protobuf 7, but the Azure Functions Python 3.11
+# worker ships protobuf 5.29.6 and refuses to load newer generated code (VersionError at startup).
+gtfs-realtime-bindings==2.2.0

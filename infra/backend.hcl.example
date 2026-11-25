@@ -2,5 +2,4 @@ subscription_id      = "00000000-0000-0000-0000-000000000000"
 resource_group_name  = "rg-mtapipe-tfstate"
 storage_account_name = "sttfstatemtaxxxxxx"
 container_name       = "tfstate"
-key                  = "mta-pipeline.tfstate"
 use_azuread_auth     = true

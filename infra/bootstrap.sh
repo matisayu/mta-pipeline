@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # One-time setup of the Terraform remote state storage. Run after: az login
+# Skip this if infra/backend.hcl already exists and the state storage account is still there.
 set -euo pipefail
 
 LOCATION="${LOCATION:-eastus2}"
@@ -12,9 +13,9 @@ SUB_ID="$(az account show --query id -o tsv)"
 USER_ID="$(az ad signed-in-user show --query id -o tsv)"
 
 echo "Registering resource providers..."
-az provider register --namespace Microsoft.Storage --wait
-az provider register --namespace Microsoft.EventHub --wait
-az provider register --namespace Microsoft.Databricks --wait
+for ns in Microsoft.Storage Microsoft.Web Microsoft.Insights Microsoft.OperationalInsights; do
+  az provider register --namespace "$ns" --wait
+done
 
 echo "Creating state resource group and storage account..."
 az group create --name "$RG" --location "$LOCATION" --output none
@@ -49,7 +50,6 @@ subscription_id      = "${SUB_ID}"
 resource_group_name  = "${RG}"
 storage_account_name = "${SA}"
 container_name       = "${CONTAINER}"
-key                  = "mta-pipeline.tfstate"
 use_azuread_auth     = true
 HCL
 
