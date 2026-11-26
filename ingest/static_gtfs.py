@@ -82,7 +82,7 @@ def archive_all(container, now: datetime | None = None, sources: dict | None = N
     for source, url in (sources or SOURCES).items():
         try:
             results[source] = archive_one(container, source, url, now)
-        except Exception as error:  # noqa: BLE001 (isolate failures per source, reported by caller)
+        except Exception as error:  # one failing source must not stop the other
             results[source] = error
     return results
 
