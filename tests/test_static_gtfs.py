@@ -10,7 +10,7 @@ NOW = datetime(2026, 11, 26, 6, 0, tzinfo=UTC)
 
 
 def fetcher(payloads):
-    """Fake download: returns the bytes registered for the URL."""
+    """Fake download from a url to bytes-or-exception map."""
 
     def fetch(url):
         value = payloads[url]

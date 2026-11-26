@@ -1,12 +1,4 @@
-"""Archive the static GTFS schedule files into the bronze container.
-
-The schedule changes over time, and the supplemented file (planned service changes) is replaced
-often. Silver needs the version that was in effect on each day, so every distinct version is saved
-once, named by its SHA-256 and never overwritten. The zip is stored exactly as downloaded.
-
-Run it once from your machine with:  python -m ingest.static_gtfs
-(needs LAKE_ACCOUNT_URL set and an `az login` with write access to the lake)
-"""
+"""Archive static GTFS zips to bronze, one blob per distinct version (named by SHA-256)."""
 
 import hashlib
 import logging
@@ -26,7 +18,7 @@ log = logging.getLogger("static_gtfs")
 
 
 def fetch_schedule(url: str, timeout: float = 120.0) -> tuple[bytes, dict]:
-    """Download one schedule zip. Returns the bytes and the headers worth keeping."""
+    """Zip bytes and the Last-Modified header."""
     response = requests.get(url, timeout=timeout)
     response.raise_for_status()
     headers = {"last_modified": response.headers.get("Last-Modified", "")}
@@ -34,7 +26,7 @@ def fetch_schedule(url: str, timeout: float = 120.0) -> tuple[bytes, dict]:
 
 
 def blob_path(source: str, fetched_at: datetime, sha256: str) -> str:
-    """The date folder is the UTC date we first saw this version."""
+    """Date folder is the UTC date the version was first seen."""
     if fetched_at.tzinfo is None:
         raise ValueError("fetched_at must be timezone-aware")
     utc = fetched_at.astimezone(UTC)
@@ -47,7 +39,7 @@ def already_archived(container, source: str, sha256: str) -> bool:
 
 
 def archive_one(container, source: str, url: str, now: datetime, fetch=None):
-    """Save one source if its content is new. Returns the blob path, or None if unchanged."""
+    """Save if the content is new. Returns the path, or None if already archived."""
     payload, headers = (fetch or fetch_schedule)(url)
     sha256 = hashlib.sha256(payload).hexdigest()
     if already_archived(container, source, sha256):
@@ -73,10 +65,7 @@ def archive_one(container, source: str, url: str, now: datetime, fetch=None):
 
 
 def archive_all(container, now: datetime | None = None, sources: dict | None = None) -> dict:
-    """Check every source. One failing source never stops the others.
-
-    Returns source -> blob path (new version), None (unchanged), or the exception (failed).
-    """
+    """Per source: new path, None (unchanged) or the exception."""
     now = now or datetime.now(UTC)
     results = {}
     for source, url in (sources or SOURCES).items():

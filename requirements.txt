@@ -2,6 +2,5 @@ azure-functions
 azure-identity
 azure-storage-blob
 requests
-# Pinned below 3.0. Version 3 was generated with protobuf 7, but the Azure Functions Python 3.11
-# worker ships protobuf 5.29.6 and refuses to load newer generated code (VersionError at startup).
+# 3.x needs protobuf 7; the Functions worker bundles 5.29.6
 gtfs-realtime-bindings==2.2.0

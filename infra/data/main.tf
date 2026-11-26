@@ -1,5 +1,4 @@
-# The data lake lives in its own Terraform root and its own resource group, on purpose.
-# Compute (the collector) can be destroyed and rebuilt without ever touching the data.
+# Own root and resource group: the collector can be rebuilt without touching the data.
 
 data "azurerm_client_config" "current" {}
 
@@ -25,7 +24,7 @@ resource "azurerm_storage_account" "lake" {
   min_tls_version                 = "TLS1_2"
   allow_nested_items_to_be_public = false
 
-  # Deleted blobs and containers can be recovered for 30 days.
+  # 30 day recovery for deleted blobs and containers
   blob_properties {
     delete_retention_policy {
       days = 30
@@ -35,27 +34,27 @@ resource "azurerm_storage_account" "lake" {
     }
   }
 
-  # Terraform refuses to plan a destroy of this resource.
+  # blocks terraform destroy
   lifecycle {
     prevent_destroy = true
   }
 }
 
-# Medallion layers as containers.
+# medallion layers
 resource "azurerm_storage_data_lake_gen2_filesystem" "layer" {
   for_each           = toset(["bronze", "silver", "gold"])
   name               = each.key
   storage_account_id = azurerm_storage_account.lake.id
 }
 
-# Lets you browse and read the lake from the CLI and later from notebooks.
+# owner access for the CLI and notebooks
 resource "azurerm_role_assignment" "me_blob_contributor" {
   scope                = azurerm_storage_account.lake.id
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = data.azurerm_client_config.current.object_id
 }
 
-# Azure itself refuses to delete the account while this lock exists.
+# Azure blocks account deletion while the lock exists
 resource "azurerm_management_lock" "lake" {
   name       = "lock-do-not-delete-lake"
   scope      = azurerm_storage_account.lake.id

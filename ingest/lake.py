@@ -1,8 +1,4 @@
-"""Write raw snapshots into the bronze container of the data lake.
-
-Blobs are never overwritten. Every snapshot gets its own name, so the bronze layer is
-append-only and a retry can never replace data that was already saved.
-"""
+"""Append-only writes to the bronze container."""
 
 import os
 from datetime import UTC, datetime
@@ -13,10 +9,7 @@ from azure.storage.blob import BlobServiceClient, ContentSettings
 
 
 def make_container():
-    """Container client for the bronze container, signed in as the caller (no keys).
-
-    In Azure this is the Function's managed identity. Locally it is your `az login`.
-    """
+    """Bronze container client via DefaultAzureCredential."""
     service = BlobServiceClient(
         account_url=os.environ["LAKE_ACCOUNT_URL"],
         credential=DefaultAzureCredential(),
@@ -25,10 +18,7 @@ def make_container():
 
 
 def blob_path(feed: str, fetched_at: datetime, sha256: str) -> str:
-    """Hive-style folders (dt=, hour=) so Spark can prune by date later.
-
-    fetched_at must be timezone-aware. It is converted to UTC for the folder names.
-    """
+    """Hive-style UTC path. fetched_at must be timezone-aware."""
     if fetched_at.tzinfo is None:
         raise ValueError("fetched_at must be timezone-aware")
     utc = fetched_at.astimezone(UTC)
@@ -36,16 +26,12 @@ def blob_path(feed: str, fetched_at: datetime, sha256: str) -> str:
 
 
 def to_metadata(properties: dict) -> dict[str, str]:
-    """Blob metadata must be string to string."""
+    """Blob metadata must be str to str."""
     return {key: str(value) for key, value in properties.items()}
 
 
 def upload_snapshot(container, payload: bytes, properties: dict, fetched_at: datetime) -> str:
-    """Save one snapshot. Returns the blob path.
-
-    If a blob with the same name already exists, the same bytes were saved a moment ago
-    (same second, same hash), so this is treated as success and nothing is overwritten.
-    """
+    """Save a snapshot and return its path. An existing blob is the same bytes: skip."""
     path = blob_path(properties["feed"], fetched_at, properties["sha256"])
     try:
         container.upload_blob(

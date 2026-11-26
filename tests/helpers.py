@@ -12,7 +12,7 @@ def make_feed(timestamp: int = 1_700_000_000, entities: int = 2) -> bytes:
 
 
 class FakeContainer:
-    """Stands in for an Azure container client. Records uploads, refuses overwrites."""
+    """In-memory stand-in for an Azure container client."""
 
     def __init__(self):
         self.blobs = {}

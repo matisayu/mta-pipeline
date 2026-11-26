@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# One-time setup of the Terraform remote state storage. Run after: az login
-# Skip this if infra/backend.hcl already exists and the state storage account is still there.
+# One-time: create the Terraform state storage and write backend.hcl (after az login)
 set -euo pipefail
 
 LOCATION="${LOCATION:-eastus2}"

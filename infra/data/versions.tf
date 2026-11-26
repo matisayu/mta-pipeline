@@ -1,7 +1,7 @@
 terraform {
   required_version = ">= 1.6"
 
-  # Settings come from ../backend.hcl plus a per-folder key passed on the command line.
+  # settings from ../backend.hcl, state key passed per root
   backend "azurerm" {}
 
   required_providers {

@@ -1,5 +1,5 @@
 variable "subscription_id" {
-  description = "Azure subscription ID. Set with the TF_VAR_subscription_id environment variable."
+  description = "Azure subscription ID (TF_VAR_subscription_id)."
   type        = string
 }
 
@@ -10,13 +10,13 @@ variable "location" {
 }
 
 variable "project" {
-  description = "Short project name used in resource names. Lowercase letters and numbers only."
+  description = "Short name used in resource names."
   type        = string
   default     = "mtapipe"
 }
 
 variable "lake_replication_type" {
-  description = "LRS keeps 3 copies in one datacenter (cheapest). GRS also copies to a second region (about double the storage price)."
+  description = "LRS (cheapest), ZRS or GRS."
   type        = string
   default     = "LRS"
 
