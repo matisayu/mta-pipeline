@@ -41,12 +41,20 @@ bronze/feed=nyct-gtfs-nqrw/dt=YYYY-MM-DD/hour=HH/YYYYMMDDTHHMMSSZ_<sha8>.pb
 
 Times are UTC. Each blob carries metadata: fetch time, feed header timestamp, entity count, SHA-256 and collector version. Duplicate snapshots (an unchanged feed) are kept and removed later in silver.
 
+The static GTFS schedule is archived too, because the schedule changes and old versions cannot be rebuilt:
+
+```
+bronze/static_gtfs/source=<subway|subway-supplemented>/dt=YYYY-MM-DD/<sha256>.zip
+```
+
+A second timer Function checks both schedule files every hour and saves a file only when its content hash is new. The zip is stored exactly as downloaded, and the blob metadata records the source's `Last-Modified` time.
+
 ## Repository layout
 
 | Path | Contents |
 |---|---|
 | `function_app.py`, `host.json` | The Azure Function and its runtime configuration |
-| `ingest/` | Feed fetching, metadata and the lake writer, plus a local command line tool |
+| `ingest/` | Feed fetching, metadata, the lake writer, the static schedule archiver, and a local command line tool |
 | `infra/data/` | Terraform for the data lake (storage account, medallion containers, delete lock) |
 | `infra/collector/` | Terraform for the Function, logs, identity role and alert |
 | `infra/bootstrap.sh` | One-time creation of the Terraform remote state storage |
@@ -77,7 +85,7 @@ python -m ingest.poller --once        # fetch one snapshot and print a summary
 ## Roadmap
 
 - [x] Durable collector for the NQRW feed, with alerting
-- [ ] Archive the static GTFS schedule on every change, for time-aware joins
+- [x] Archive the static GTFS schedule on every change, for time-aware joins
 - [ ] Bronze Delta tables with Databricks Auto Loader
 - [ ] Silver: decode MTA protobuf extensions, deduplicate, infer actual arrivals
 - [ ] Gold: actual versus scheduled headways and wait times for the N train

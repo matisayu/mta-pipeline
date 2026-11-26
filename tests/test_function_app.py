@@ -42,3 +42,19 @@ def test_collect_once_raises_after_all_attempts_fail(monkeypatch):
     with pytest.raises(requests.ConnectionError):
         function_app.collect_once(container, None, "http://example.invalid")
     assert container.blobs == {}
+
+
+def test_run_static_archive_reports_failed_sources(monkeypatch):
+    results = {
+        "subway": "static_gtfs/source=subway/dt=2026-11-26/aa.zip",
+        "subway-supplemented": RuntimeError("download failed"),
+    }
+    monkeypatch.setattr(function_app, "archive_all", lambda container: results)
+    assert function_app.run_static_archive(FakeContainer()) == ["subway-supplemented"]
+
+
+def test_run_static_archive_returns_nothing_failed_when_unchanged(monkeypatch):
+    monkeypatch.setattr(
+        function_app, "archive_all", lambda container: {"subway": None, "subway-supplemented": None}
+    )
+    assert function_app.run_static_archive(FakeContainer()) == []

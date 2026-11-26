@@ -11,11 +11,10 @@ from datetime import UTC, datetime
 
 import azure.functions as func
 import requests
-from azure.identity import DefaultAzureCredential
-from azure.storage.blob import BlobServiceClient
 
 from ingest.feed import DEFAULT_FEED_URL, build_properties, fetch_feed, summarize_feed
-from ingest.lake import upload_snapshot
+from ingest.lake import make_container, upload_snapshot
+from ingest.static_gtfs import archive_all
 
 app = func.FunctionApp()
 
@@ -27,11 +26,7 @@ def get_container():
     """Create the bronze container client once and reuse it across runs."""
     global _container
     if _container is None:
-        service = BlobServiceClient(
-            account_url=os.environ["LAKE_ACCOUNT_URL"],
-            credential=DefaultAzureCredential(),
-        )
-        _container = service.get_container_client(os.environ.get("LAKE_CONTAINER", "bronze"))
+        _container = make_container()
     return _container
 
 
@@ -76,3 +71,30 @@ def collect_snapshot(timer: func.TimerRequest) -> None:
         result["header_timestamp"],
         result["bytes"],
     )
+
+
+def run_static_archive(container) -> list[str]:
+    """Archive the schedule files and log one line per source. Returns the failed sources."""
+    failed = []
+    for source, result in archive_all(container).items():
+        if isinstance(result, Exception):
+            logging.error("static_failed source=%s", source, exc_info=result)
+            failed.append(source)
+        elif result:
+            logging.info("static_archived source=%s path=%s", source, result)
+        else:
+            logging.info("static_unchanged source=%s", source)
+    return failed
+
+
+@app.timer_trigger(
+    schedule="0 0 * * * *",  # six fields: second minute hour day month weekday (every hour)
+    arg_name="timer",
+    run_on_startup=False,
+    use_monitor=False,
+)
+def archive_static_schedule(timer: func.TimerRequest) -> None:
+    failed = run_static_archive(get_container())
+    if failed:
+        # Fail the invocation so it shows up as a failure in Application Insights.
+        raise RuntimeError(f"static schedule archive failed for: {', '.join(failed)}")

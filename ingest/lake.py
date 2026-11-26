@@ -4,10 +4,24 @@ Blobs are never overwritten. Every snapshot gets its own name, so the bronze lay
 append-only and a retry can never replace data that was already saved.
 """
 
+import os
 from datetime import UTC, datetime
 
 from azure.core.exceptions import ResourceExistsError
-from azure.storage.blob import ContentSettings
+from azure.identity import DefaultAzureCredential
+from azure.storage.blob import BlobServiceClient, ContentSettings
+
+
+def make_container():
+    """Container client for the bronze container, signed in as the caller (no keys).
+
+    In Azure this is the Function's managed identity. Locally it is your `az login`.
+    """
+    service = BlobServiceClient(
+        account_url=os.environ["LAKE_ACCOUNT_URL"],
+        credential=DefaultAzureCredential(),
+    )
+    return service.get_container_client(os.environ.get("LAKE_CONTAINER", "bronze"))
 
 
 def blob_path(feed: str, fetched_at: datetime, sha256: str) -> str:

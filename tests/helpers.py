@@ -23,3 +23,9 @@ class FakeContainer:
         if name in self.blobs and not overwrite:
             raise ResourceExistsError("exists")
         self.blobs[name] = {"data": data, "metadata": metadata}
+
+    def list_blobs(self, name_starts_with=None):
+        from types import SimpleNamespace
+
+        prefix = name_starts_with or ""
+        return [SimpleNamespace(name=name) for name in self.blobs if name.startswith(prefix)]
