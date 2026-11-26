@@ -1,24 +1,12 @@
-# macOS
-.DS_Store
-
-# Python
 .venv/
 __pycache__/
-*.pyc
-.pytest_cache/
 .ruff_cache/
-
-# Secrets and environment files
-.env
-*.env
-
-# Terraform
-.terraform/
+.pytest_cache/
+/data/
+local.settings.json
 *.tfstate
 *.tfstate.*
-crash.log
 *.tfvars
-
-# Databricks
-.databricks/
+.terraform/
 infra/backend.hcl
+.DS_Store

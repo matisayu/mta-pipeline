@@ -1,1 +1,84 @@
 # MTA Real-Time Pipeline
+
+A data engineering project on Azure that captures the MTA's real-time subway feed and builds toward a reliability scorecard: actual versus scheduled service for the N train, by station and time of day.
+
+The feed only shows the present moment, so anything not saved is lost. The first milestone is therefore a durable, monitored collector that saves every snapshot permanently. Processing is built on top of that raw history.
+
+## Architecture
+
+```
+MTA NQRW GTFS-Realtime feed
+        |  every 30 seconds
+        v
+Azure Function (timer trigger, Consumption plan)
+        |  raw protobuf bytes + metadata, never overwritten
+        v
+ADLS Gen2 data lake, bronze container
+        |
+        v   (planned)
+Databricks: bronze Delta -> silver -> gold  ->  Power BI
+```
+
+Application Insights collects the Function's logs. A log alert emails the owner if no snapshot has been saved for 15 minutes.
+
+## Key design decisions
+
+| Decision | Reason |
+|---|---|
+| Write each snapshot straight to storage, no message broker | Saving to storage is what makes data permanent. A broker adds cost and a place for data to expire. |
+| Bronze is raw and append-only | Raw protobuf bytes with no filtering. One blob per snapshot, never overwritten, so replay and reprocessing are always possible. |
+| Hive-style folders (`dt=`, `hour=`) | Spark can skip whole days and hours when reading. |
+| Separate Terraform roots for the lake and the collector | The collector can be destroyed and rebuilt without any path to the data. |
+| Delete lock, `prevent_destroy`, 30 day soft delete on the lake | Three independent guards against deleting the only copy of the data. |
+| Managed identity, no keys or connection strings in code | The Function gets Blob Data Contributor on the lake only. |
+| Freshness alert on a log line | Fires for any failure mode: the Function stopped, the feed is down, or writes fail. |
+
+## Data layout
+
+```
+bronze/feed=nyct-gtfs-nqrw/dt=YYYY-MM-DD/hour=HH/YYYYMMDDTHHMMSSZ_<sha8>.pb
+```
+
+Times are UTC. Each blob carries metadata: fetch time, feed header timestamp, entity count, SHA-256 and collector version. Duplicate snapshots (an unchanged feed) are kept and removed later in silver.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `function_app.py`, `host.json` | The Azure Function and its runtime configuration |
+| `ingest/` | Feed fetching, metadata and the lake writer, plus a local command line tool |
+| `infra/data/` | Terraform for the data lake (storage account, medallion containers, delete lock) |
+| `infra/collector/` | Terraform for the Function, logs, identity role and alert |
+| `infra/bootstrap.sh` | One-time creation of the Terraform remote state storage |
+| `tests/` | Unit tests |
+| `.github/workflows/ci.yml` | Lint, tests, and Terraform format and validate for both roots |
+
+## Local development
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+ruff check . && pytest
+python -m ingest.poller --once        # fetch one snapshot and print a summary
+```
+
+## Deploying
+
+1. `bash infra/bootstrap.sh` once, to create the remote state storage and `infra/backend.hcl`.
+2. In `infra/data`: `terraform init -backend-config=../backend.hcl -backend-config="key=data.tfstate"`, then `plan` and `apply`.
+3. In `infra/collector`: set `TF_VAR_lake_storage_account_name`, `TF_VAR_lake_resource_group_name` and `TF_VAR_alert_email`, init with `key=collector.tfstate`, then `plan` and `apply`.
+4. From the repo root: `func azure functionapp publish <function-app-name> --python --build remote`.
+
+## Notes from building it
+
+- The Functions Python worker bundles its own protobuf runtime. `gtfs-realtime-bindings` 3.x is generated for a newer protobuf and fails to load there, so `requirements.txt` pins 2.2.0.
+- Consumption plan quota can be zero for a new subscription in a given region. The collector runs in West US 2 and writes to a lake in East US 2.
+
+## Roadmap
+
+- [x] Durable collector for the NQRW feed, with alerting
+- [ ] Archive the static GTFS schedule on every change, for time-aware joins
+- [ ] Bronze Delta tables with Databricks Auto Loader
+- [ ] Silver: decode MTA protobuf extensions, deduplicate, infer actual arrivals
+- [ ] Gold: actual versus scheduled headways and wait times for the N train
+- [ ] Power BI scorecard, Airflow for batch loads and backfills

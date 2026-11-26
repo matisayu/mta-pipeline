@@ -4,7 +4,7 @@ variable "subscription_id" {
 }
 
 variable "location" {
-  description = "Azure region for all resources."
+  description = "Azure region."
   type        = string
   default     = "eastus2"
 }
@@ -15,8 +15,13 @@ variable "project" {
   default     = "mtapipe"
 }
 
-variable "environment" {
-  description = "Environment name used in resource names."
+variable "lake_replication_type" {
+  description = "LRS keeps 3 copies in one datacenter (cheapest). GRS also copies to a second region (about double the storage price)."
   type        = string
-  default     = "dev"
+  default     = "LRS"
+
+  validation {
+    condition     = contains(["LRS", "ZRS", "GRS"], var.lake_replication_type)
+    error_message = "Use LRS, ZRS or GRS."
+  }
 }
