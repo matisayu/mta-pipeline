@@ -1,5 +1,4 @@
-# The collector: an Azure Function that saves one raw snapshot to bronze every 30 seconds.
-# Everything here can be destroyed and rebuilt. The data lake is in infra/data and is not touched.
+# Timer Function saving raw snapshots to bronze. Rebuildable; the lake is in infra/data.
 
 resource "random_string" "suffix" {
   length  = 5
@@ -7,7 +6,7 @@ resource "random_string" "suffix" {
   upper   = false
 }
 
-# The lake is only read, never managed, from this folder.
+# lake is read only here
 data "azurerm_storage_account" "lake" {
   name                = var.lake_storage_account_name
   resource_group_name = var.lake_resource_group_name
@@ -18,7 +17,7 @@ resource "azurerm_resource_group" "collector" {
   location = var.location
 }
 
-# The Functions runtime needs its own small storage account for internal bookkeeping.
+# storage for the Functions host
 resource "azurerm_storage_account" "runtime" {
   name                            = "st${var.project}fn${random_string.suffix.result}"
   resource_group_name             = azurerm_resource_group.collector.name
@@ -30,7 +29,7 @@ resource "azurerm_storage_account" "runtime" {
   allow_nested_items_to_be_public = false
 }
 
-# Logs. The daily cap stops a bug from running up a bill.
+# daily cap bounds log cost
 resource "azurerm_log_analytics_workspace" "collector" {
   name                = "log-${var.project}-collector"
   resource_group_name = azurerm_resource_group.collector.name
@@ -48,7 +47,7 @@ resource "azurerm_application_insights" "collector" {
   application_type    = "other"
 }
 
-# Y1 is the Consumption plan: you pay per execution, with a monthly free grant.
+# Y1 = Consumption plan
 resource "azurerm_service_plan" "collector" {
   name                = "asp-${var.project}-collector"
   resource_group_name = azurerm_resource_group.collector.name
@@ -67,7 +66,7 @@ resource "azurerm_linux_function_app" "collector" {
   functions_extension_version = "~4"
   https_only                  = true
 
-  # The Function signs in to the lake as itself. No keys or connection strings.
+  # managed identity, no keys
   identity {
     type = "SystemAssigned"
   }
@@ -87,15 +86,14 @@ resource "azurerm_linux_function_app" "collector" {
   }
 }
 
-# The Function may add blobs to the lake. It cannot delete the account or change settings.
+# blob write access to the lake only
 resource "azurerm_role_assignment" "collector_blob_contributor" {
   scope                = data.azurerm_storage_account.lake.id
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = azurerm_linux_function_app.collector.identity[0].principal_id
 }
 
-# Freshness alert: email when no "snapshot_saved" log line appeared in 15 minutes.
-# It fires for every kind of failure: the Function stopped, the feed is down, or writes fail.
+# stale-data alert: no "snapshot_saved" log in 15 minutes (covers any failure)
 resource "azurerm_monitor_action_group" "email" {
   name                = "ag-${var.project}-email"
   resource_group_name = azurerm_resource_group.collector.name
@@ -118,7 +116,7 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "stale" {
   window_duration      = "PT15M"
   scopes               = [azurerm_application_insights.collector.id]
 
-  # The table may not exist yet right after the first deploy.
+  # traces table may not exist before the first deploy
   skip_query_validation = true
 
   criteria {

@@ -1,9 +1,4 @@
-"""Fetch and describe one snapshot of the MTA NQRW GTFS-Realtime feed.
-
-Rules for the bronze layer:
-- Never filter or reshape the feed. The stored body is the raw protobuf bytes.
-- Describe each snapshot with simple metadata so later layers can dedupe and audit.
-"""
+"""Fetch and describe NQRW feed snapshots. Bronze stays raw: no filtering."""
 
 import hashlib
 from datetime import datetime
@@ -17,7 +12,7 @@ POLLER_VERSION = "0.2.0"
 
 
 def fetch_feed(url: str, timeout: float = 10.0, session: requests.Session | None = None) -> bytes:
-    """Download the raw feed bytes. Raises on any HTTP error."""
+    """Raw feed bytes. Raises on HTTP errors."""
     getter = session.get if session else requests.get
     response = getter(url, timeout=timeout)
     response.raise_for_status()
@@ -25,7 +20,7 @@ def fetch_feed(url: str, timeout: float = 10.0, session: requests.Session | None
 
 
 def summarize_feed(payload: bytes) -> dict:
-    """Read only what we need for metadata: the header timestamp and entity count."""
+    """Header timestamp and entity count."""
     message = gtfs_realtime_pb2.FeedMessage()
     message.ParseFromString(payload)
     return {
@@ -35,7 +30,7 @@ def summarize_feed(payload: bytes) -> dict:
 
 
 def build_properties(payload: bytes, summary: dict, fetched_at: datetime) -> dict:
-    """Metadata for one snapshot. Values are simple types."""
+    """Per-snapshot metadata."""
     return {
         "feed": FEED_NAME,
         "fetched_at_utc": fetched_at.isoformat(),

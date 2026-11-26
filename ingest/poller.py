@@ -1,11 +1,4 @@
-"""Local command line tool for the MTA feed. For checking the feed and for testing.
-
-The real collector is the Azure Function in function_app.py, which runs in the cloud.
-Use this tool to look at the live feed from your own machine:
-
-    python -m ingest.poller --once                       # fetch once, print a summary
-    python -m ingest.poller --once --save-dir data/raw   # also keep the raw bytes on disk
-"""
+"""Local CLI to inspect the live feed and optionally save snapshots to disk."""
 
 import argparse
 import json
@@ -25,7 +18,7 @@ stop_event = threading.Event()
 
 
 def save_snapshot(save_dir: Path, payload: bytes, properties: dict, fetched_at: datetime) -> Path:
-    """Write the raw bytes to disk and append the metadata to a daily index file."""
+    """Write the raw bytes and append metadata to a daily index."""
     day_dir = save_dir / fetched_at.strftime("%Y/%m/%d")
     day_dir.mkdir(parents=True, exist_ok=True)
     name = f"{fetched_at.strftime('%H%M%S')}_{properties['sha256'][:8]}.pb"
