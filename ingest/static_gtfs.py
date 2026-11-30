@@ -1,7 +1,10 @@
-"""Archive static GTFS zips to bronze, one blob per distinct version (named by SHA-256)."""
+"""Archive static GTFS zips to bronze, one blob per distinct content (named by content hash)."""
 
 import hashlib
+import io
+import json
 import logging
+import zipfile
 from datetime import UTC, datetime
 
 import requests
@@ -25,26 +28,39 @@ def fetch_schedule(url: str, timeout: float = 120.0) -> tuple[bytes, dict]:
     return response.content, headers
 
 
-def blob_path(source: str, fetched_at: datetime, sha256: str) -> str:
+def content_digest(payload: bytes) -> str:
+    """Hash of the files inside the zip. The MTA rebuilds the zip hourly with identical files."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            members = sorted(
+                (name, hashlib.sha256(archive.read(name)).hexdigest())
+                for name in archive.namelist()
+            )
+    except zipfile.BadZipFile:
+        return hashlib.sha256(payload).hexdigest()
+    return hashlib.sha256(json.dumps(members).encode()).hexdigest()
+
+
+def blob_path(source: str, fetched_at: datetime, digest: str) -> str:
     """Date folder is the UTC date the version was first seen."""
     if fetched_at.tzinfo is None:
         raise ValueError("fetched_at must be timezone-aware")
     utc = fetched_at.astimezone(UTC)
-    return f"{PREFIX}/source={source}/dt={utc:%Y-%m-%d}/{sha256}.zip"
+    return f"{PREFIX}/source={source}/dt={utc:%Y-%m-%d}/{digest}.zip"
 
 
-def already_archived(container, source: str, sha256: str) -> bool:
+def already_archived(container, source: str, digest: str) -> bool:
     prefix = f"{PREFIX}/source={source}/"
-    return any(blob.name.endswith(f"/{sha256}.zip") for blob in container.list_blobs(prefix))
+    return any(blob.name.endswith(f"/{digest}.zip") for blob in container.list_blobs(prefix))
 
 
 def archive_one(container, source: str, url: str, now: datetime, fetch=None):
-    """Save if the content is new. Returns the path, or None if already archived."""
+    """Save if the contents are new. Returns the path, or None if already archived."""
     payload, headers = (fetch or fetch_schedule)(url)
-    sha256 = hashlib.sha256(payload).hexdigest()
-    if already_archived(container, source, sha256):
+    digest = content_digest(payload)
+    if already_archived(container, source, digest):
         return None
-    path = blob_path(source, now, sha256)
+    path = blob_path(source, now, digest)
     try:
         container.upload_blob(
             name=path,
@@ -54,7 +70,8 @@ def archive_one(container, source: str, url: str, now: datetime, fetch=None):
                 "source": source,
                 "url": url,
                 "fetched_at_utc": now.isoformat(),
-                "sha256": sha256,
+                "content_sha256": digest,
+                "zip_sha256": hashlib.sha256(payload).hexdigest(),
                 **headers,
             },
             content_settings=ContentSettings(content_type="application/zip"),

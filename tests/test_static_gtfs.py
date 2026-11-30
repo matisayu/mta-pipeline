@@ -1,4 +1,6 @@
 import hashlib
+import io
+import zipfile
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
@@ -19,6 +21,15 @@ def fetcher(payloads):
         return value, {"last_modified": "Wed, 25 Nov 2026 12:00:00 GMT"}
 
     return fetch
+
+
+def make_zip(files: dict, stamp=(2026, 11, 26, 6, 0, 0)) -> bytes:
+    """Zip with a chosen timestamp, so identical files can produce different zip bytes."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, data in files.items():
+            archive.writestr(zipfile.ZipInfo(name, date_time=stamp), data)
+    return buffer.getvalue()
 
 
 def test_blob_path_uses_source_utc_date_and_hash():
@@ -47,7 +58,8 @@ def test_new_version_is_saved_unmodified_with_metadata():
     assert path == f"static_gtfs/source=subway/dt=2026-11-26/{digest}.zip"
     saved = container.blobs[path]
     assert saved["data"] == payload
-    assert saved["metadata"]["sha256"] == digest
+    assert saved["metadata"]["content_sha256"] == digest
+    assert saved["metadata"]["zip_sha256"] == hashlib.sha256(payload).hexdigest()
     assert saved["metadata"]["source"] == "subway"
     assert saved["metadata"]["last_modified"].startswith("Wed, 25 Nov 2026")
 
@@ -61,6 +73,46 @@ def test_unchanged_version_is_not_saved_again():
         static_gtfs.archive_one(container, "subway", "http://x/a.zip", later, fetch=fetch) is None
     )
     assert len(container.blobs) == 1
+
+
+def test_repackaged_zip_with_the_same_files_is_not_saved_again():
+    files = {"stop_times.txt": b"a,b\n1,2\n", "trips.txt": b"x\n"}
+    first = make_zip(files, stamp=(2026, 11, 26, 6, 0, 0))
+    second = make_zip(files, stamp=(2026, 11, 26, 7, 0, 0))
+    assert first != second
+    container = FakeContainer()
+    url = "http://x/a.zip"
+    assert static_gtfs.archive_one(
+        container, "subway-supplemented", url, NOW, fetch=fetcher({url: first})
+    )
+    assert (
+        static_gtfs.archive_one(
+            container, "subway-supplemented", url, NOW, fetch=fetcher({url: second})
+        )
+        is None
+    )
+    assert len(container.blobs) == 1
+
+
+def test_file_order_inside_the_zip_does_not_matter():
+    forward = make_zip({"a.txt": b"1", "b.txt": b"2"})
+    backward = make_zip({"b.txt": b"2", "a.txt": b"1"})
+    assert static_gtfs.content_digest(forward) == static_gtfs.content_digest(backward)
+
+
+def test_a_changed_file_inside_the_zip_is_saved_as_a_new_version():
+    container = FakeContainer()
+    url = "http://x/a.zip"
+    old = make_zip({"stop_times.txt": b"old", "trips.txt": b"same"})
+    new = make_zip({"stop_times.txt": b"new", "trips.txt": b"same"})
+    static_gtfs.archive_one(container, "subway-supplemented", url, NOW, fetch=fetcher({url: old}))
+    static_gtfs.archive_one(container, "subway-supplemented", url, NOW, fetch=fetcher({url: new}))
+    assert len(container.blobs) == 2
+
+
+def test_a_payload_that_is_not_a_zip_falls_back_to_a_byte_hash():
+    payload = b"not a zip"
+    assert static_gtfs.content_digest(payload) == hashlib.sha256(payload).hexdigest()
 
 
 def test_changed_version_is_saved_beside_the_old_one():
