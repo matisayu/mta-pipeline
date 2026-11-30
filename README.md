@@ -44,10 +44,10 @@ Times are UTC. Each blob carries metadata: fetch time, feed header timestamp, en
 The static GTFS schedule is archived too, because the schedule changes and old versions cannot be rebuilt:
 
 ```
-bronze/static_gtfs/source=<subway|subway-supplemented>/dt=YYYY-MM-DD/<sha256>.zip
+bronze/static_gtfs/source=<subway|subway-supplemented>/dt=YYYY-MM-DD/<content-hash>.zip
 ```
 
-A second timer Function checks both schedule files every hour and saves a file only when its content hash is new. The zip is stored exactly as downloaded, and the blob metadata records the source's `Last-Modified` time.
+A second timer Function checks both schedule files every hour and saves a version only when the files inside change. The MTA rebuilds the supplemented zip hourly with identical files, so the hash covers each file's contents, not the zip bytes. The zip is stored as downloaded, and the blob metadata records the source's `Last-Modified` time.
 
 ## Repository layout
 
