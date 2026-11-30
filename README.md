@@ -55,6 +55,8 @@ A second timer Function checks both schedule files every hour and saves a versio
 |---|---|
 | `function_app.py`, `host.json` | The Azure Function and its runtime configuration |
 | `ingest/` | Feed fetching, metadata, the lake writer, the static schedule archiver, and a local command line tool |
+| `silver/` | Snapshot decoding (including the MTA protobuf extensions) and prediction runs |
+| `proto/` | The MTA extension proto and the script that regenerates its Python module |
 | `infra/data/` | Terraform for the data lake (storage account, medallion containers, delete lock) |
 | `infra/collector/` | Terraform for the Function, logs, identity role and alert |
 | `infra/bootstrap.sh` | One-time creation of the Terraform remote state storage |
@@ -87,6 +89,7 @@ python -m ingest.poller --once        # fetch one snapshot and print a summary
 - [x] Durable collector for the NQRW feed, with alerting
 - [x] Archive the static GTFS schedule on every change, for time-aware joins
 - [ ] Bronze Delta tables with Databricks Auto Loader
-- [ ] Silver: decode MTA protobuf extensions, deduplicate, infer actual arrivals
+- [x] Decode snapshots with the MTA protobuf extensions and collapse predictions into runs (local prototype)
+- [ ] Silver: infer actual arrivals, deduplicate, match trips to the schedule
 - [ ] Gold: actual versus scheduled headways and wait times for the N train
 - [ ] Power BI scorecard, Airflow for batch loads and backfills

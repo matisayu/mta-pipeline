@@ -11,3 +11,5 @@ data
 requirements-dev.txt
 pyproject.toml
 local.settings.json
+silver
+proto
