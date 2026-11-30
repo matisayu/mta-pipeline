@@ -4,6 +4,7 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
+extend-exclude = ["ingest/nyct_subway_pb2.py"]
 target-version = "py311"
 
 [tool.ruff.lint]
