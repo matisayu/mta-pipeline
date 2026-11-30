@@ -1,0 +1,104 @@
+"""Build the gold headway tables from a silver day and reconcile them. Exits 1 on a failure."""
+
+import argparse
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+from gold.headways import GROUP, actual_pairs, capture_gaps, compare, scheduled_pairs
+
+HEADWAY_COLUMNS = [
+    "n_actual",
+    "mean_s_actual",
+    "median_s_actual",
+    "p90_s_actual",
+    "n_scheduled",
+    "mean_s_scheduled",
+    "median_s_scheduled",
+    "p90_s_scheduled",
+    "headway_ratio",
+    "low_sample",
+]
+WAIT_COLUMNS = [
+    "n_actual",
+    "ewt_s_actual",
+    "n_scheduled",
+    "ewt_s_scheduled",
+    "excess_wait_s",
+    "low_sample",
+]
+
+
+def write_table(frame: pd.DataFrame, out_dir: Path, name: str) -> None:
+    directory = out_dir / name
+    directory.mkdir(parents=True, exist_ok=True)
+    for old in directory.glob("part-*.parquet"):
+        old.unlink()
+    frame.to_parquet(directory / "part-0000.parquet", index=False)
+
+
+def reconcile(pairs: pd.DataFrame, gaps: pd.DataFrame) -> list[dict]:
+    """Checks that no valid interval touches a gap and that every pair is accounted for."""
+    valid = pairs[pairs["reason"] == ""]
+    touching = 0
+    for start, end in zip(gaps["start"], gaps["end"], strict=True):
+        touching += int(((valid["start_ts"] < end) & (valid["end_ts"] > start)).sum())
+    excluded = pairs[pairs["reason"] != ""]
+    return [
+        {
+            "check": "no_valid_headway_touches_a_capture_gap",
+            "status": "pass" if touching == 0 else "fail",
+            "detail": f"{touching} valid intervals overlap a gap",
+        },
+        {
+            "check": "headways_accounted_for",
+            "status": "pass" if len(valid) + len(excluded) == len(pairs) else "fail",
+            "detail": f"{len(valid)} valid + {len(excluded)} excluded = {len(pairs)}",
+        },
+    ]
+
+
+def build(silver_dir: Path, out_dir: Path, route: str = "N") -> dict:
+    arrivals = pd.read_parquet(silver_dir / "silver_actual_arrivals")
+    schedule = pd.read_parquet(silver_dir / "silver_schedule_stop_times")
+    snapshots = pd.read_parquet(silver_dir / "silver_snapshots")
+    service_dates = pd.read_parquet(silver_dir / "dim_service_date")
+
+    ok = snapshots[snapshots["status"] == "ok"]
+    window = (ok["header_ts"].min(), ok["header_ts"].max())
+    gaps = capture_gaps(snapshots)
+    pairs = pd.concat(
+        [
+            actual_pairs(arrivals, route, gaps, window, service_dates),
+            scheduled_pairs(schedule, route, gaps, window, service_dates),
+        ],
+        ignore_index=True,
+    )
+    both = compare(pairs)
+    keys = GROUP + ["direction"]
+    write_table(pairs, out_dir, "fact_headway")
+    write_table(both[keys + HEADWAY_COLUMNS], out_dir, "gold_headways")
+    write_table(both[keys + WAIT_COLUMNS], out_dir, "gold_wait_time")
+
+    checks = reconcile(pairs, gaps)
+    reasons = pairs.groupby(["source", "reason"]).size().rename("pairs").reset_index()
+    return {"pairs": pairs, "gold": both, "checks": checks, "reasons": reasons}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("silver_dir", type=Path)
+    parser.add_argument("out_dir", type=Path)
+    parser.add_argument("--route", default="N")
+    args = parser.parse_args()
+    outcome = build(args.silver_dir, args.out_dir, args.route)
+    print(outcome["reasons"].to_string(index=False))
+    print()
+    for item in outcome["checks"]:
+        print(f"{item['status'].upper():5s} {item['check']}: {item['detail']}")
+    sys.exit(1 if any(c["status"] == "fail" for c in outcome["checks"]) else 0)
+
+
+if __name__ == "__main__":
+    main()
