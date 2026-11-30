@@ -55,7 +55,7 @@ A second timer Function checks both schedule files every hour and saves a versio
 |---|---|
 | `function_app.py`, `host.json` | The Azure Function and its runtime configuration |
 | `ingest/` | Feed fetching, metadata, the lake writer, the static schedule archiver, and a local command line tool |
-| `silver/` | Snapshot decoding (including the MTA protobuf extensions) and prediction runs |
+| `silver/` | Snapshot decoding with the MTA extensions, prediction runs, arrival inference, schedule matching and data quality checks |
 | `proto/` | The MTA extension proto and the script that regenerates its Python module |
 | `infra/data/` | Terraform for the data lake (storage account, medallion containers, delete lock) |
 | `infra/collector/` | Terraform for the Function, logs, identity role and alert |
@@ -72,6 +72,12 @@ ruff check . && pytest
 python -m ingest.poller --once        # fetch one snapshot and print a summary
 ```
 
+Process a day of downloaded snapshots into the silver tables and run the quality checks (about 30 seconds per day):
+
+```bash
+python -m silver.run_day data/raw data/silver/dt=2026-11-27 --schedule schedule.zip
+```
+
 ## Deploying
 
 1. `bash infra/bootstrap.sh` once, to create the remote state storage and `infra/backend.hcl`.
@@ -83,6 +89,10 @@ python -m ingest.poller --once        # fetch one snapshot and print a summary
 
 - The Functions Python worker bundles its own protobuf runtime. `gtfs-realtime-bindings` 3.x is generated for a newer protobuf and fails to load there, so `requirements.txt` pins 2.2.0.
 - Consumption plan quota can be zero for a new subscription in a given region. The collector runs in West US 2 and writes to a lake in East US 2.
+- The feed omits values equal to the enum default: no `direction` means north and no `is_assigned` means false.
+- The feed publishes one predicted time per stop (arrival equals departure) and it tracks when the train leaves. Arrivals therefore come from the first "stopped at" report, with the prediction as a fallback.
+- A stop that leaves the feed is only counted as an arrival if its predicted time had passed. About 14% of final predictions left more than a minute early, which are trips that vanished.
+- The MTA drops past dates from the supplemented schedule, so each service date is matched against the version archived that day. Trips after midnight match the previous service day with the origin code plus 24 hours.
 
 ## Roadmap
 
@@ -90,6 +100,7 @@ python -m ingest.poller --once        # fetch one snapshot and print a summary
 - [x] Archive the static GTFS schedule on every change, for time-aware joins
 - [ ] Bronze Delta tables with Databricks Auto Loader
 - [x] Decode snapshots with the MTA protobuf extensions and collapse predictions into runs (local prototype)
-- [ ] Silver: infer actual arrivals, deduplicate, match trips to the schedule
+- [x] Infer actual arrivals, match them to the schedule version in effect, and check data quality (local, one day in about 30 seconds)
+- [ ] Port silver to Databricks (Auto Loader, Delta tables)
 - [ ] Gold: actual versus scheduled headways and wait times for the N train
 - [ ] Power BI scorecard, Airflow for batch loads and backfills
