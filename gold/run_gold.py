@@ -6,7 +6,9 @@ from pathlib import Path
 
 import pandas as pd
 
+from gold import adherence, gaps_bunching, runtimes, service
 from gold.headways import GROUP, actual_pairs, capture_gaps, compare, scheduled_pairs
+from gold.quality import capture_quality
 
 HEADWAY_COLUMNS = [
     "n_actual",
@@ -59,6 +61,21 @@ def reconcile(pairs: pd.DataFrame, gaps: pd.DataFrame) -> list[dict]:
     ]
 
 
+def reconcile_trips(trips: pd.DataFrame, schedule: pd.DataFrame, route: str) -> list[dict]:
+    """Every scheduled trip is delivered, missing or ineligible, exactly once."""
+    expected = schedule[schedule["route_id"] == route][["service_date", "static_trip_id"]]
+    expected = len(expected.drop_duplicates())
+    classified = ["delivered", "likely_relabelled", "missing", "ineligible"]
+    scheduled = int(trips["status"].isin(classified).sum())
+    return [
+        {
+            "check": "scheduled_trips_accounted_for",
+            "status": "pass" if scheduled == expected else "fail",
+            "detail": f"{scheduled} classified of {expected} scheduled trips",
+        }
+    ]
+
+
 def build(silver_dir: Path, out_dir: Path, route: str = "N") -> dict:
     arrivals = pd.read_parquet(silver_dir / "silver_actual_arrivals")
     schedule = pd.read_parquet(silver_dir / "silver_schedule_stop_times")
@@ -81,9 +98,35 @@ def build(silver_dir: Path, out_dir: Path, route: str = "N") -> dict:
     write_table(both[keys + HEADWAY_COLUMNS], out_dir, "gold_headways")
     write_table(both[keys + WAIT_COLUMNS], out_dir, "gold_wait_time")
 
-    checks = reconcile(pairs, gaps)
+    facts = adherence.adherence_facts(arrivals, route, gaps, window, service_dates)
+    write_table(facts, out_dir, "fact_adherence")
+    write_table(adherence.summarize(facts), out_dir, "gold_schedule_adherence")
+
+    trips = service.trip_service(arrivals, schedule, route, gaps, window, service_dates)
+    write_table(trips, out_dir, "fact_trip_service")
+    write_table(service.summarize(trips), out_dir, "gold_service_delivered")
+
+    flagged = gaps_bunching.flag_pairs(pairs)
+    write_table(gaps_bunching.summarize(flagged), out_dir, "gold_gaps_bunching")
+
+    segments = runtimes.segment_facts(arrivals, route, gaps, window, service_dates)
+    write_table(segments, out_dir, "fact_segment")
+    write_table(runtimes.summarize(segments), out_dir, "gold_run_times")
+
+    report = pd.read_parquet(silver_dir / "silver_quality_report")
+    quality = capture_quality(snapshots, report, arrivals, pairs, trips)
+    write_table(pd.DataFrame([quality]), out_dir, "gold_capture_quality")
+
+    checks = reconcile(pairs, gaps) + reconcile_trips(trips, schedule, route)
     reasons = pairs.groupby(["source", "reason"]).size().rename("pairs").reset_index()
-    return {"pairs": pairs, "gold": both, "checks": checks, "reasons": reasons}
+    return {
+        "pairs": pairs,
+        "gold": both,
+        "checks": checks,
+        "reasons": reasons,
+        "quality": quality,
+        "trips": trips,
+    }
 
 
 def main() -> None:
