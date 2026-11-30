@@ -44,13 +44,6 @@ def trip_fields(trip) -> dict:
     return row
 
 
-def event_time(stop, field: str) -> int | None:
-    if not stop.HasField(field):
-        return None
-    event = getattr(stop, field)
-    return event.time if event.HasField("time") else None
-
-
 def decode_snapshot(payload: bytes) -> Snapshot:
     message = gtfs.FeedMessage()
     message.ParseFromString(payload)
@@ -65,8 +58,9 @@ def decode_snapshot(payload: bytes) -> Snapshot:
                     {
                         **trip,
                         "stop_id": stop.stop_id,
-                        "predicted_arrival": event_time(stop, "arrival"),
-                        "predicted_departure": event_time(stop, "departure"),
+                        # time 0 means unset
+                        "predicted_arrival": stop.arrival.time or None,
+                        "predicted_departure": stop.departure.time or None,
                         "scheduled_track": ext.scheduled_track or None,
                         "actual_track": ext.actual_track or None,
                     }
