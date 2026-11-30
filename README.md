@@ -56,6 +56,7 @@ A second timer Function checks both schedule files every hour and saves a versio
 | `function_app.py`, `host.json` | The Azure Function and its runtime configuration |
 | `ingest/` | Feed fetching, metadata, the lake writer, the static schedule archiver, and a local command line tool |
 | `silver/` | Snapshot decoding with the MTA extensions, prediction runs, arrival inference, schedule matching and data quality checks |
+| `gold/` | Time buckets, headways and expected wait time, actual against scheduled |
 | `proto/` | The MTA extension proto and the script that regenerates its Python module |
 | `infra/data/` | Terraform for the data lake (storage account, medallion containers, delete lock) |
 | `infra/collector/` | Terraform for the Function, logs, identity role and alert |
@@ -76,6 +77,7 @@ Process a day of downloaded snapshots into the silver tables and run the quality
 
 ```bash
 python -m silver.run_day data/raw data/silver/dt=2026-11-27 --schedule schedule.zip
+python -m gold.run_gold data/silver/dt=2026-11-27 data/gold/dt=2026-11-27
 ```
 
 ## Deploying
@@ -92,6 +94,8 @@ python -m silver.run_day data/raw data/silver/dt=2026-11-27 --schedule schedule.
 - The feed omits values equal to the enum default: no `direction` means north and no `is_assigned` means false.
 - The feed publishes one predicted time per stop (arrival equals departure) and it tracks when the train leaves. Arrivals therefore come from the first "stopped at" report, with the prediction as a fallback.
 - A stop that leaves the feed is only counted as an arrival if its predicted time had passed. About 14% of final predictions left more than a minute early, which are trips that vanished.
+- Day type comes from the schedule actually run, not the calendar weekday: Thanksgiving ran Sunday service. Planned service-change days are flagged and included, because actual service is compared with the schedule in effect.
+- Intervals that overlap a capture gap are excluded from actual and scheduled statistics alike, with the reason stored.
 - The MTA drops past dates from the supplemented schedule, so each service date is matched against the version archived that day. Trips after midnight match the previous service day with the origin code plus 24 hours.
 
 ## Roadmap
@@ -101,6 +105,8 @@ python -m silver.run_day data/raw data/silver/dt=2026-11-27 --schedule schedule.
 - [ ] Bronze Delta tables with Databricks Auto Loader
 - [x] Decode snapshots with the MTA protobuf extensions and collapse predictions into runs (local prototype)
 - [x] Infer actual arrivals, match them to the schedule version in effect, and check data quality (local, one day in about 30 seconds)
-- [ ] Port silver to Databricks (Auto Loader, Delta tables)
+- [x] Gold: headways and expected wait (excess wait) per platform, day type and time bucket, with capture gaps excluded
+- [ ] Gold: schedule adherence, service delivered, gaps and bunching, dwell, run times
+- [ ] Port silver and gold to Databricks (Auto Loader, Delta tables)
 - [ ] Gold: actual versus scheduled headways and wait times for the N train
 - [ ] Power BI scorecard, Airflow for batch loads and backfills

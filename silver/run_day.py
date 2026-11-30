@@ -12,8 +12,10 @@ from silver.pipeline import process
 from silver.schedule import (
     attach_schedule,
     dim_stops,
+    previous_day,
     read_schedule,
     schedule_stop_times,
+    service_day_info,
 )
 
 
@@ -47,8 +49,15 @@ def run(raw_dir: Path, out_dir: Path, schedule_zip: Path | None = None) -> dict:
         tables = read_schedule(schedule_zip.read_bytes())
         arrivals = attach_schedule(arrivals, tables)
         days = sorted(arrivals["start_date"].dropna().unique())
+        # the previous day matters for trips that run past midnight
+        days = sorted({d for day in days for d in (day, previous_day(day))})
         schedule = pd.concat([schedule_stop_times(tables, day) for day in days], ignore_index=True)
         write_table(schedule, out_dir, "silver_schedule_stop_times")
+        write_table(
+            pd.DataFrame([service_day_info(tables, day) for day in days]),
+            out_dir,
+            "dim_service_date",
+        )
         write_table(dim_stops(tables), out_dir, "dim_stops")
 
     results += checks.arrival_checks(arrivals, snapshots)

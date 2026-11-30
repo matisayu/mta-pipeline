@@ -1,6 +1,7 @@
 """Parse a static GTFS zip into the schedule tables and match real-time trips to scheduled trips."""
 
 import io
+import re
 import zipfile
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -11,6 +12,8 @@ NEW_YORK = ZoneInfo("America/New_York")
 ROUTES = ("N", "Q", "R", "W")
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 CHUNK = 500_000
+BASE_SERVICE = re.compile(r"^(Weekday|Saturday|Sunday)")
+CHANGE_SERVICE = re.compile(r"^L\d+S\d+$")
 
 
 def read_schedule(payload: bytes, routes: tuple = ROUTES) -> dict:
@@ -111,6 +114,10 @@ def dim_stops(tables: dict) -> pd.DataFrame:
     )
 
 
+def previous_day(day: str) -> str:
+    return (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+
+
 def shift_trip_code(rt_trip_id: str) -> str:
     """A trip after midnight on the previous service day carries its origin code plus 24 hours."""
     code, _, rest = rt_trip_id.partition("_")
@@ -152,7 +159,7 @@ def attach_schedule(
     """Add scheduled times. match_kind: same_day, previous_day (after midnight) or unmatched."""
     parts = []
     for day, group in arrivals.groupby("start_date"):
-        previous = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+        previous = previous_day(day)
         same = usable_schedule(tables, day, version).rename(columns={"rt_trip_id": "trip_id"})
         before = usable_schedule(tables, previous, version).rename(
             columns={"rt_trip_id": "shifted"}
@@ -180,3 +187,15 @@ def attach_schedule(
     result = pd.concat(parts, ignore_index=True)
     result["adherence_s"] = result["actual_arrival_ts"] - result["scheduled_arrival_ts"]
     return result
+
+
+def service_day_info(tables: dict, day: str) -> dict:
+    """Day type from the schedule actually run (a holiday can run Sunday service)."""
+    active = active_service_ids(tables["calendar"], tables["calendar_dates"], day)
+    base = {m.group(1).lower() for s in active if (m := BASE_SERVICE.match(s))}
+    return {
+        "service_date": day,
+        "day_type": base.pop() if len(base) == 1 else "mixed",
+        "is_service_change": any(CHANGE_SERVICE.match(s) for s in active),
+        "service_pattern": ",".join(sorted(active)),
+    }

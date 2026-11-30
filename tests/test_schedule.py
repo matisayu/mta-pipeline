@@ -10,9 +10,11 @@ from silver.schedule import (
     attach_schedule,
     dim_stops,
     pick_version,
+    previous_day,
     read_schedule,
     schedule_stop_times,
     seconds,
+    service_day_info,
     service_day_start,
     shift_trip_code,
 )
@@ -211,3 +213,52 @@ def test_attach_schedule_keeps_every_arrival_exactly_once():
         ]
     )
     assert len(attach_schedule(arrivals, tables)) == len(arrivals)
+
+
+def calendar_tables(active_ids: list[str]) -> dict:
+    calendar = pd.DataFrame(
+        {
+            "service_id": ["Weekday", "Saturday", "Sunday"],
+            "monday": ["1", "0", "0"],
+            "tuesday": ["1", "0", "0"],
+            "wednesday": ["1", "0", "0"],
+            "thursday": ["1", "0", "0"],
+            "friday": ["1", "0", "0"],
+            "saturday": ["0", "1", "0"],
+            "sunday": ["0", "0", "1"],
+            "start_date": "20260101",
+            "end_date": "20271231",
+        }
+    )
+    dates = pd.DataFrame({"service_id": active_ids, "date": "20261126", "exception_type": "1"})
+    removed = pd.DataFrame(
+        {"service_id": ["Weekday"], "date": ["20261126"], "exception_type": ["2"]}
+    )
+    return {"calendar": calendar, "calendar_dates": pd.concat([dates, removed])}
+
+
+def test_previous_day():
+    assert previous_day("2026-03-01") == "2026-02-28"
+
+
+def test_a_normal_weekday_is_a_weekday_without_a_service_change():
+    info = service_day_info(calendar_tables([]), "2026-11-25")
+    assert info["day_type"] == "weekday"
+    assert not info["is_service_change"]
+
+
+def test_a_holiday_running_sunday_service_is_a_sunday_day_type():
+    info = service_day_info(calendar_tables(["Sunday"]), "2026-11-26")
+    assert info["day_type"] == "sunday"
+    assert info["service_pattern"] == "Sunday"
+
+
+def test_supplement_services_flag_a_service_change():
+    info = service_day_info(calendar_tables(["Sunday", "L0S3"]), "2026-11-26")
+    assert info["is_service_change"]
+    assert info["day_type"] == "sunday"
+
+
+def test_conflicting_base_services_are_called_mixed():
+    info = service_day_info(calendar_tables(["Sunday", "Saturday"]), "2026-11-26")
+    assert info["day_type"] == "mixed"
