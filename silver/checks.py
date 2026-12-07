@@ -34,7 +34,13 @@ def snapshot_checks(snapshots: pd.DataFrame) -> list[dict]:
             "warn",
         ),
         result("header_ts_unique", ok["header_ts"].is_unique, "no repeated header timestamps"),
+        shared_id_check(ok),
     ]
+
+
+def shared_id_check(ok: pd.DataFrame) -> dict:
+    rows = int(ok["shared_id_rows"].sum()) if "shared_id_rows" in ok else 0
+    return result("trip_ids_unique", rows == 0, f"{rows} rows set aside for shared ids", "warn")
 
 
 def run_checks(runs: pd.DataFrame, key: list[str], rows_in: int, name: str) -> list[dict]:

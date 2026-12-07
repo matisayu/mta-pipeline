@@ -262,3 +262,12 @@ def test_supplement_services_flag_a_service_change():
 def test_conflicting_base_services_are_called_mixed():
     info = service_day_info(calendar_tables(["Sunday", "Saturday"]), "2026-11-26")
     assert info["day_type"] == "mixed"
+
+
+def test_attach_schedule_matches_an_id_without_its_path_code():
+    tables = read_schedule(make_zip())
+    start = service_day_start("2026-11-27")
+    arrivals = pd.DataFrame([arrival("000600_N..S", "R01S", start + 400)])
+    result = attach_schedule(arrivals, tables)
+    assert result.loc[0, "match_kind"] == "path_omitted"
+    assert result.loc[0, "scheduled_arrival_ts"] == start + 360

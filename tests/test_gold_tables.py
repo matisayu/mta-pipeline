@@ -109,10 +109,11 @@ def schedule_trip(trip, rt, start, stops=4, service_date=DAY):
     )
 
 
-def live_rows(trip, start, stops, static=None, kind="same_day"):
+def live_rows(trip, start, stops, static=None, kind="same_day", day=DAY):
     return pd.DataFrame(
         {
             "route_id": "N",
+            "start_date": day,
             "trip_id": trip,
             "static_trip_id": static,
             "service_date": DAY,
@@ -187,6 +188,19 @@ def test_service_summary_ratios():
     assert row["missing"] == 1
     assert row["delivered_ratio"] == 0.5
     assert row["delivered_ratio_incl_relabelled"] == 0.75
+
+
+def test_the_same_unscheduled_id_on_two_days_is_two_trips():
+    trip = "888888_N..N20R"
+    arrivals = pd.concat(
+        [
+            live_rows(trip, BASE, 4, kind="unmatched"),
+            live_rows(trip, BASE + 86_400, 4, kind="unmatched", day="next"),
+        ]
+    )
+    schedule = schedule_trip("T1", "000100_N..N20R", BASE)
+    trips = service.trip_service(arrivals, schedule, "N", NO_GAPS, OPEN, DAYS)
+    assert (trips["rt_trip_id"] == trip).sum() == 2
 
 
 def segment_arrivals(trip, rows):
