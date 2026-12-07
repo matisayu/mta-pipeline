@@ -13,3 +13,4 @@ pyproject.toml
 local.settings.json
 silver
 proto
+spark_jobs

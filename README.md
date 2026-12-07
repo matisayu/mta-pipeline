@@ -58,6 +58,7 @@ A second timer Function checks both schedule files every hour and saves a versio
 | `silver/` | Snapshot decoding with the MTA extensions, prediction runs, arrival inference, schedule matching and data quality checks |
 | `gold/` | Time buckets, headways, expected wait, schedule adherence, service delivered, gaps and bunching, run times and capture quality |
 | `proto/` | The MTA extension proto and the script that regenerates its Python module |
+| `spark_jobs/` | Silver on Spark, checked against the pandas version (in progress) |
 | `infra/data/` | Terraform for the data lake (storage account, medallion containers, delete lock) |
 | `infra/collector/` | Terraform for the Function, logs, identity role and alert |
 | `infra/databricks/` | Terraform for the Databricks workspace and its lake access (not yet applied) |
