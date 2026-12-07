@@ -18,6 +18,11 @@ resource "azurerm_databricks_workspace" "main" {
   location                    = azurerm_resource_group.databricks.location
   sku                         = "premium"
   managed_resource_group_name = "rg-${var.project}-databricks-managed"
+
+  # secure cluster connectivity adds a NAT gateway that bills while idle
+  custom_parameters {
+    no_public_ip = false
+  }
 }
 
 # identity Unity Catalog uses to reach the lake, no keys
