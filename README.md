@@ -60,6 +60,7 @@ A second timer Function checks both schedule files every hour and saves a versio
 | `proto/` | The MTA extension proto and the script that regenerates its Python module |
 | `infra/data/` | Terraform for the data lake (storage account, medallion containers, delete lock) |
 | `infra/collector/` | Terraform for the Function, logs, identity role and alert |
+| `infra/databricks/` | Terraform for the Databricks workspace and its lake access (not yet applied) |
 | `infra/bootstrap.sh` | One-time creation of the Terraform remote state storage |
 | `tests/` | Unit tests |
 | `.github/workflows/ci.yml` | Lint, tests, and Terraform format and validate for both roots |
