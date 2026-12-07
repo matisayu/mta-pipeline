@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        root: [infra/data, infra/collector, infra/databricks]
+        root: [infra/data, infra/collector, infra/databricks, infra/unity]
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
