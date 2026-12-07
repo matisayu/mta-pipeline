@@ -71,7 +71,7 @@ def trip_service(arrivals, schedule, route, gaps, window, service_dates) -> pd.D
     scheduled["start_ts"] = scheduled["first_ts"]
 
     live = arrivals[arrivals["route_id"].eq(route)]
-    unmatched = live.groupby("trip_id").agg(
+    unmatched = live.groupby(["start_date", "trip_id"], dropna=False).agg(
         all_unmatched=("match_kind", lambda s: bool((s == "unmatched").all())),
         start_ts=("actual_arrival_ts", "min"),
         n_observed=("stop_id", "count"),

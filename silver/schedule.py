@@ -153,21 +153,47 @@ def usable_schedule(tables: dict, day: str, version: str | None) -> pd.DataFrame
     return schedule[~schedule["rt_trip_id"].isin(flagged)]
 
 
+def match_without_path(out: pd.DataFrame, schedule: pd.DataFrame) -> None:
+    """Some live ids drop the path code. Match them when only one scheduled trip fits."""
+    bare = out["static_trip_id"].isna() & out["trip_id"].str.fullmatch(r"\d+_\w+\.\.[NS]")
+    if not bare.any():
+        return
+    prefix = schedule["trip_id"].str.extract(r"^(\d+_\w+\.\.[NS])", expand=False)
+    trips = schedule.assign(prefix=prefix)
+    fits = trips.groupby("prefix")["static_trip_id"].nunique()
+    trips = trips[trips["prefix"].isin(fits[fits == 1].index)]
+    probe = out.loc[bare, ["trip_id", "stop_id"]]
+    found = probe.merge(
+        trips[["prefix", "stop_id"] + SCHEDULE_COLUMNS],
+        left_on=["trip_id", "stop_id"],
+        right_on=["prefix", "stop_id"],
+        how="left",
+    )
+    found.index = probe.index
+    hit = found["static_trip_id"].notna()
+    for column in SCHEDULE_COLUMNS:
+        out.loc[found.index[hit], column] = found.loc[hit, column]
+    out.loc[found.index[hit], "match_kind"] = "path_omitted"
+
+
 def attach_schedule(
     arrivals: pd.DataFrame, tables: dict, version: str | None = None
 ) -> pd.DataFrame:
-    """Add scheduled times. match_kind: same_day, previous_day (after midnight) or unmatched."""
+    """Add scheduled times and match_kind, which says how (or whether) a trip matched."""
+    # tables is one schedule, or a function giving the schedule for a service date
+    for_day = tables if callable(tables) else lambda _: tables
     parts = []
     for day, group in arrivals.groupby("start_date"):
         previous = previous_day(day)
-        same = usable_schedule(tables, day, version).rename(columns={"rt_trip_id": "trip_id"})
-        before = usable_schedule(tables, previous, version).rename(
+        same = usable_schedule(for_day(day), day, version).rename(columns={"rt_trip_id": "trip_id"})
+        before = usable_schedule(for_day(previous), previous, version).rename(
             columns={"rt_trip_id": "shifted"}
         )
         out = group.reset_index(drop=True).merge(
             same[["trip_id", "stop_id"] + SCHEDULE_COLUMNS], on=["trip_id", "stop_id"], how="left"
         )
         out["match_kind"] = out["static_trip_id"].notna().map({True: "same_day", False: None})
+        match_without_path(out, same)
         missing = out["static_trip_id"].isna()
         if missing.any():
             probe = out.loc[missing, ["trip_id", "stop_id"]].copy()

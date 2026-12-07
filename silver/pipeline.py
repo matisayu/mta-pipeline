@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import re
 import time
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -16,7 +17,13 @@ CHUNK_ROWS = 200_000
 FILE_TIME = re.compile(r"(\d{8}T\d{6})Z_")
 
 INT_COLUMNS = {
-    "silver_snapshots": ["header_ts", "prediction_rows", "vehicle_rows", "gap_before_s"],
+    "silver_snapshots": [
+        "header_ts",
+        "prediction_rows",
+        "vehicle_rows",
+        "gap_before_s",
+        "shared_id_rows",
+    ],
     "silver_stop_predictions": [
         "predicted_arrival",
         "predicted_departure",
@@ -57,6 +64,17 @@ def fetched_at(path: Path) -> str:
     return datetime.strptime(stamp, "%Y%m%dT%H%M%S").replace(tzinfo=UTC).isoformat()
 
 
+def shared_trips(snapshot) -> set:
+    """Trip ids the feed gives to more than one train in the same snapshot."""
+    vehicles = Counter((v["start_date"], v["trip_id"]) for v in snapshot.vehicles)
+    stops = Counter((p["start_date"], p["trip_id"], p["stop_id"]) for p in snapshot.predictions)
+    return {k for k, n in vehicles.items() if n > 1} | {k[:2] for k, n in stops.items() if n > 1}
+
+
+def without(rows: list[dict], trips: set) -> list[dict]:
+    return [r for r in rows if (r["start_date"], r["trip_id"]) not in trips]
+
+
 def process(raw_dir: Path, out_dir: Path, chunk_rows: int = CHUNK_ROWS) -> dict:
     started = time.perf_counter()
     predictions, vehicles = RunBuilder(), vehicle_runs()
@@ -77,6 +95,7 @@ def process(raw_dir: Path, out_dir: Path, chunk_rows: int = CHUNK_ROWS) -> dict:
             "prediction_rows": None,
             "vehicle_rows": None,
             "gap_before_s": None,
+            "shared_id_rows": None,
             "status": "ok",
         }
         snapshot_rows.append(row)
@@ -90,14 +109,23 @@ def process(raw_dir: Path, out_dir: Path, chunk_rows: int = CHUNK_ROWS) -> dict:
             prediction_rows=len(snapshot.predictions),
             vehicle_rows=len(snapshot.vehicles),
         )
-        if not predictions.add(snapshot.header_ts, snapshot.predictions):
+        shared = shared_trips(snapshot)
+        kept_predictions = without(snapshot.predictions, shared)
+        kept_vehicles = without(snapshot.vehicles, shared)
+        row["shared_id_rows"] = (
+            len(snapshot.predictions)
+            - len(kept_predictions)
+            + len(snapshot.vehicles)
+            - len(kept_vehicles)
+        )
+        if not predictions.add(snapshot.header_ts, kept_predictions):
             row["status"] = "duplicate" if snapshot.header_ts == last_ts else "out_of_order"
             continue
-        vehicles.add(snapshot.header_ts, snapshot.vehicles)
+        vehicles.add(snapshot.header_ts, kept_vehicles)
         row["gap_before_s"] = None if last_ts is None else snapshot.header_ts - last_ts
         last_ts = snapshot.header_ts
-        prediction_rows_in += len(snapshot.predictions)
-        vehicle_rows_in += len(snapshot.vehicles)
+        prediction_rows_in += len(kept_predictions)
+        vehicle_rows_in += len(kept_vehicles)
         if len(predictions.done) >= chunk_rows:
             writers["silver_stop_predictions"].write(predictions.drain())
         if len(vehicles.done) >= chunk_rows:

@@ -3,7 +3,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from silver.pipeline import fetched_at, process
+from silver.decode import Snapshot
+from silver.pipeline import fetched_at, process, shared_trips, without
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -68,3 +69,12 @@ def test_rerunning_replaces_old_part_files(tmp_path):
     process(raw, out, chunk_rows=500)
     process(raw, out)
     assert len(list((out / "silver_stop_predictions").glob("part-*.parquet"))) == 1
+
+
+def test_a_trip_id_used_by_two_trains_is_set_aside():
+    vehicle = {"start_date": "2026-12-03", "trip_id": "shared", "stop_id": "R23S"}
+    other = {**vehicle, "trip_id": "alone"}
+    snapshot = Snapshot(1, [], [vehicle, {**vehicle, "stop_id": "Q01S"}, other])
+    shared = shared_trips(snapshot)
+    assert shared == {("2026-12-03", "shared")}
+    assert without(snapshot.vehicles, shared) == [other]

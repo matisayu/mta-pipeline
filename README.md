@@ -78,6 +78,12 @@ Process a day of downloaded snapshots into the silver tables and run the quality
 ```bash
 python -m silver.run_day data/raw data/silver/dt=2026-11-27 --schedule schedule.zip
 python -m gold.run_gold data/silver/dt=2026-11-27 data/gold/dt=2026-11-27
+
+# several days: fetch snapshots and schedules, then run both layers
+export LAKE_ACCOUNT_URL=https://<account>.blob.core.windows.net
+python -m silver.fetch 2026-11-30 2026-12-07 data/week
+python -m silver.run_day data/week/raw data/week/silver --schedule data/week/schedules
+python -m gold.run_gold data/week/silver data/week/gold
 ```
 
 ## Deploying
