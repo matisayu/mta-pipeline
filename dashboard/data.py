@@ -186,6 +186,7 @@ def build(silver_dir: Path, gold_dir: Path, route: str = "N") -> dict:
             bias=("error", "median"),
             typical=("error", lambda s: s.abs().median()),
             within=("error", lambda s: 100 * (s.abs() <= 60).mean()),
+            within_two=("error", lambda s: 100 * (s.abs() <= 120).mean()),
         )
 
         headline = weighted_wait(w, ["route_id"]).iloc[0]
