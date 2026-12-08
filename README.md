@@ -132,5 +132,6 @@ python -m gold.run_gold data/week/silver data/week/gold
 - [x] Port silver and gold to PySpark and Spark SQL, matching the pandas results
 - [x] Databricks job definition, one task per table
 - [ ] Run on Databricks with Auto Loader and Delta tables
+- [x] Dashboard draft as a local HTML page
 - [ ] Power BI scorecard
 - [ ] Airflow for batch loads and backfills
