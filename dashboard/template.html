@@ -3,28 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How reliable is the N train?</title>
+<title>N Train Reliability</title>
 <style>
 :root{--page:#f9f9f9;--card:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--s1:#257de0;--s2:#f47230}
 @media (prefers-color-scheme:dark){:root{--page:#0b0b0b;--card:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--s1:#338ced;--s2:#e76624}}
-body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
-main{max-width:920px;margin:0 auto;padding:28px 16px 48px}
-h1{margin:0;font-size:28px;line-height:1.2}h2{font-size:18px;margin:0 0 4px}h3{font-size:14px;margin:18px 0 6px}
-p{margin:6px 0}.sub{color:var(--ink2);margin:0 0 14px}
-section,.tile{background:var(--card);border:1px solid var(--grid);border-radius:10px;padding:18px}
-section{margin-top:18px;overflow-x:auto}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
-.tile b{display:block;font-size:34px;font-weight:600;line-height:1.2}.tile strong{display:block}.tile span{color:var(--ink2);font-size:13px}
-nav{margin:18px 0 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-button,select{font:inherit;padding:6px 14px;border-radius:8px;border:1px solid var(--grid);background:var(--card);color:var(--ink);cursor:pointer}
-button[aria-pressed=true]{background:var(--s1);border-color:var(--s1);color:#fff}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:18px 16px 32px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:22px}h2{font-size:15px;margin:0 0 4px}h3{font-size:13px;margin:14px 0 4px}
+p{margin:6px 0}.sub{color:var(--ink2);margin:0 0 8px}
+section,.tile{background:var(--card);border:1px solid var(--grid);border-radius:8px;padding:14px}
+section{margin-top:12px;overflow-x:auto}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px}
+.tile b{display:block;font-size:30px;font-weight:600;line-height:1.2}.tile strong{display:block}.tile span{color:var(--ink2);font-size:12px}
+nav{display:flex;gap:6px}
+button,select{font:inherit;padding:5px 12px;border-radius:6px;border:1px solid var(--grid);background:var(--card);color:var(--ink);cursor:pointer}
+nav button[aria-pressed=true]{background:var(--s1);border-color:var(--s1);color:#fff}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--grid);margin-top:12px;overflow-x:auto}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--ink2);white-space:nowrap}
+.tabs button[aria-selected=true]{border-bottom-color:var(--s1);color:var(--ink);font-weight:600}
+[hidden]{display:none!important}
+.split{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;align-items:start}
+@media (max-width:800px){.split{grid-template-columns:minmax(0,1fr)}}
+.scroll{max-height:320px;overflow:auto}.scroll.tall{max-height:520px}
 table{border-collapse:collapse;width:100%}
-th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--grid);font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--grid);font-variant-numeric:tabular-nums}
 th{color:var(--ink2);font-weight:500;font-size:13px}
 .bar{display:inline-block;height:10px;border-radius:0 4px 4px 0;background:var(--s1);margin-right:6px}
 .bar.two{background:var(--s2)}.bar.part{background:var(--ink2);opacity:.5}
-.key{color:var(--ink2);font-size:13px}.key i{display:inline-block;width:10px;height:10px;margin:0 5px 0 0;background:var(--s1)}.key i.two{background:var(--s2);margin-left:14px}
-.chart{display:flex;align-items:flex-end;gap:3px;height:190px;margin-top:10px;border-bottom:1px solid var(--grid)}
+.key{color:var(--ink2);font-size:12px}.key i{display:inline-block;width:10px;height:10px;margin:0 5px 0 0;background:var(--s1)}.key i.two{background:var(--s2);margin-left:14px}
+.chart{display:flex;align-items:flex-end;gap:3px;height:150px;margin-top:10px;border-bottom:1px solid var(--grid)}
 .col{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:2px;height:100%}
 .col div{width:45%;max-width:12px;background:var(--s1);border-radius:3px 3px 0 0}.col div+div{background:var(--s2)}
 .col:hover{background:var(--grid)}
@@ -37,43 +45,62 @@ footer{color:var(--ink2);font-size:13px;margin-top:18px}
 </head>
 <body>
 <main>
-<h1 id="title"></h1>
-<p class="sub" id="range"></p>
-<nav id="kinds"></nav>
-<div class="tiles" id="tiles"></div>
+<header>
+<div><h1 id="title"></h1><p class="sub" id="range"></p></div>
+<nav id="kinds" aria-label="Day type"></nav>
+</header>
+<div class="tabs" role="tablist" id="tabs">
+<button role="tab" data-tab="overview">Overview</button>
+<button role="tab" data-tab="stations">Stations</button>
+<button role="tab" data-tab="time">Time of Day</button>
+<button role="tab" data-tab="runs">Run Times</button>
+<button role="tab" data-tab="predictions">Predictions</button>
+<button role="tab" data-tab="method">Methodology</button>
+</div>
 
+<div data-panel="overview">
+<div class="tiles" id="tiles"></div>
+<section><h2>Daily Performance</h2><p class="sub">All days. Extra wait is time beyond the schedule.</p><table id="daily"></table></section>
+</div>
+
+<div data-panel="stations" class="split">
 <section>
-<h2>Check your station</h2>
-<p class="sub">How often a train came, compared with the schedule.</p>
+<h2>Service Frequency</h2>
 <p><select id="station" aria-label="Station"></select> <select id="direction" aria-label="Direction"></select></p>
 <table id="periods"></table>
-<h3>Minutes between trains, hour by hour</h3>
-<p class="key"><i></i>What happened<i class="two"></i>Schedule. Shorter is better.</p>
-<p class="key" id="scale"></p>
+<h3>Minutes Between Trains by Hour</h3>
+<p class="key"><i></i>Actual<i class="two"></i>Scheduled<span id="scale"></span></p>
 <div class="chart" id="chart"></div><div class="axis" id="axis"></div>
 <p class="readout" id="readout"></p>
-<details><summary>Show the hourly numbers</summary><table id="hours"></table></details>
+<details><summary>Hourly figures</summary><div class="scroll"><table id="hours"></table></div></details>
 </section>
+<section><h2>Extra Wait by Station</h2><p class="sub">Minutes, in line order. Grey: scheduled for only part of the day, so not comparable.</p><div class="scroll tall"><table id="stations"></table></div></section>
+</div>
 
-<section><h2>Which days were worse?</h2><p class="sub">Extra minutes of waiting compared with the schedule, and the share of scheduled trips that ran.</p><table id="daily"></table></section>
-<section><h2>What time of day was worst?</h2><p class="sub">Extra minutes of waiting. A stronger color means a longer wait.</p><table class="heat" id="heat"></table></section>
-<section><h2>Extra waiting by station</h2><p class="sub">Minutes beyond the schedule, listed in line order. Grey bars are stations where the N is scheduled for only part of the day, often overnight when waits are longest, so do not compare them with the others.</p><details><summary>Show all stations</summary><table id="stations"></table></details></section>
-<section><h2>Long gaps and bunched trains</h2><p class="sub">How often the space between two trains was far from the plan.</p><table id="gaps"></table></section>
-<section><h2>Where trains lost the most time</h2><p class="sub">Typical time between two stops, compared with the schedule.</p><table id="runs"></table></section>
-<section><h2>Could you trust the predicted arrival?</h2><p class="sub">How close the arrival time in the MTA's public data feed came to when the train was reported at the station.</p><table id="accuracy"></table></section>
+<div data-panel="time">
+<section><h2>Extra Wait by Day and Time</h2><p class="sub">All days, in minutes. Stronger color is a longer wait.</p><table class="heat" id="heat"></table></section>
+<section><h2>Long Gaps and Bunching</h2><p class="sub">Long gap: more than double the scheduled spacing. Bunched: under a quarter of it.</p><table id="gaps"></table></section>
+</div>
 
+<div data-panel="runs">
+<section><h2>Slowest Segments</h2><p class="sub">The ten stop to stop runs furthest over schedule (minutes:seconds).</p><table id="runs"></table></section>
+</div>
+
+<div data-panel="predictions">
+<section><h2>Arrival Prediction Accuracy</h2><p class="sub">Arrival times in the MTA's public data feed, compared with when the train was reported at the station.</p><table id="accuracy"></table></section>
+</div>
+
+<div data-panel="method">
 <section>
-<h2>About these numbers</h2>
-<p id="coverage"></p>
-<details><summary>How each number is worked out</summary>
-<p><b>Average wait</b> is for a rider who arrives without checking the time. It gives long gaps more weight, because more riders are caught in them: sum of each gap squared, divided by twice the sum of the gaps. It is worked out per station and time of day, then averaged by number of trains. Stations and times with fewer than 10 gaps are left out.</p>
-<p><b>Extra wait</b> is the average wait minus the average wait the schedule would have given.</p>
-<p><b>Trips that ran</b> counts scheduled trips seen in the data, including ones that appear to have run under a different trip number. <span id="strict"></span></p>
-<p><b>Long gap</b> means more than double the scheduled gap. <b>Bunched</b> means less than a quarter of it.</p>
-<p><b>Last stops</b> are left out of waiting times, because nobody boards there and arrivals are often not recorded.</p>
-</details>
+<h2>Data</h2><p id="coverage"></p>
+<h3>Average Wait</h3><p>For a rider who arrives without checking the time. Long gaps count for more, because more riders are caught in them: the sum of each gap squared, divided by twice the sum of the gaps. Worked out per station and time of day, then averaged by number of trains. Stations and times with fewer than 10 gaps are left out.</p>
+<h3>Extra Wait</h3><p>Average wait minus the wait the schedule would have given.</p>
+<h3>Scheduled Trips Run</h3><p>Scheduled trips seen in the data, including ones that appear to have run under a different trip number. <span id="strict"></span></p>
+<h3>Long Gaps</h3><p>The time between two trains was more than double the scheduled gap.</p>
+<h3>Exclusions</h3><p>The last stop in each direction is left out of waiting times, because nobody boards there and arrivals are often not recorded.</p>
 </section>
-<footer>An independent project using public MTA data. Not affiliated with or endorsed by the MTA, and these are not official MTA performance measures.</footer>
+</div>
+<footer>Independent project using public MTA data. Not affiliated with or endorsed by the MTA. Not official MTA performance measures.</footer>
 </main>
 <script>
 const D = __DATA__;
@@ -94,12 +121,12 @@ const PERIODS = {overnight: [0, 6], morning: [6, 10], midday: [10, 15], afternoo
 const period = name => `${name[0].toUpperCase() + name.slice(1)} <span class="key">${clock(PERIODS[name][0])} to ${clock(PERIODS[name][1])}</span>`;
 let current;
 
-$("title").textContent = `How reliable is the ${D.route} train?`;
-$("range").textContent = `What riders experienced from ${day(D.dates[0])} to ${day(D.dates.at(-1))}, compared with the MTA schedule.`;
+$("title").textContent = `${D.route} Train Reliability`;
+$("range").textContent = `${day(D.dates[0])} to ${day(D.dates.at(-1))}, actual service against the MTA schedule`;
 
 const dmax = top_(D.daily.map(r => r.excess));
-table("daily", ["Day", "Extra wait", "Trips that ran"],
-  D.daily.map(r => [day(r.service_date), bar(r.excess, dmax, "", 340, 1, " min"), num(r.pct, 0) + "%"]));
+table("daily", ["Day", "Extra Wait", "Trips Run"],
+  D.daily.map(r => [day(r.service_date), bar(r.excess, dmax, "", 420, 1, " min"), num(r.pct, 0) + "%"]));
 
 const cell = Object.fromEntries(D.heat.map(r => [r.service_date + r.time_bucket, r.excess]));
 const hmax = top_(D.heat.map(r => r.excess));
@@ -117,16 +144,16 @@ function frequency() {
   const parent = $("station").value, direction = $("direction").value;
   const rows = D.kinds[current].hours[parent + direction] || [];
   const by = Object.fromEntries(rows.map(r => [r.hour_local, r]));
-  table("periods", ["Time of day", "A train came every", "Schedule said every"], Object.entries(PERIODS).map(([name, [from, to]]) => {
+  table("periods", ["Time of Day", "Actual", "Scheduled"], Object.entries(PERIODS).map(([name, [from, to]]) => {
     const inside = rows.filter(r => r.hour_local >= from && r.hour_local < to);
     return [period(name), ...["mean_actual", "mean_scheduled"].map(k => {
       const v = mean(inside.map(r => r[k]).filter(v => v != null));
-      return v == null ? "No data" : `${num(v, 0)} min`;
+      return v == null ? "No data" : `Every ${num(v, 0)} min`;
     })];
   }));
   const max = top_(rows.flatMap(r => [r.mean_actual, r.mean_scheduled]));
   const hours = [...Array(24).keys()];
-  $("scale").textContent = `Top of chart = ${num(max, 0)} minutes`;
+  $("scale").textContent = ` · Scale: 0 to ${num(max, 0)} min`;
   const describe = h => {
     const r = by[h];
     if (!r || r.mean_actual == null) return `${clock(h)}: no data`;
@@ -137,10 +164,10 @@ function frequency() {
   $("chart").innerHTML = hours.map(h => `<div class="col" data-h="${h}" title="${describe(h)}">` +
     ["mean_actual", "mean_scheduled"].map(k => `<div style="height:${(by[h]?.[k] || 0) / max * 100}%"></div>`).join("") + "</div>").join("");
   $("axis").innerHTML = hours.map(h => `<span>${h % 3 ? "" : clock(h)}</span>`).join("");
-  $("readout").textContent = "Point at an hour for details.";
+  $("readout").textContent = "Select an hour for details.";
   document.querySelectorAll(".col").forEach(c => c.onmouseenter = c.onclick = () => $("readout").textContent = describe(+c.dataset.h));
   const single = parent !== "all";
-  table("hours", ["Hour", "A train came every", "Schedule said every", ...(single ? ["9 in 10 gaps under", "Gaps measured"] : [])],
+  table("hours", ["Hour", "Actual (min)", "Scheduled (min)", ...(single ? ["90th Percentile", "Gaps Measured"] : [])],
     rows.map(r => [clock(r.hour_local), num(r.mean_actual), num(r.mean_scheduled), ...(single ? [num(r.p90_actual), r.n_actual ?? 0] : [])]));
 }
 
@@ -150,24 +177,23 @@ function show(kind) {
   document.querySelectorAll("#kinds button").forEach(b => b.setAttribute("aria-pressed", b.dataset.kind === kind));
   const often = h.big_gap_pct > 0 ? `1 in ${Math.round(100 / h.big_gap_pct)}` : "None";
   $("tiles").innerHTML = [
-    [`${num(h.actual)} min`, "Average wait for a train", `The schedule would give ${num(h.scheduled)} min, so riders waited ${num(h.excess)} min extra.`],
-    [`${num(h.delivered_pct, 0)}%`, "Scheduled trips that ran", `About ${num(100 - h.delivered_pct, 0)} in every 100 were not seen running.`],
-    [often, "Gaps were extra long", "The time between two trains was more than double the schedule."],
+    [`${num(h.actual)} min`, "Average Wait", `Scheduled ${num(h.scheduled)} min. Extra wait ${num(h.excess)} min.`],
+    [`${num(h.delivered_pct, 0)}%`, "Scheduled Trips Run", `${num(100 - h.delivered_pct, 0)}% were not seen running.`],
+    [often, "Long Gaps", "Trains more than double the scheduled time apart."],
   ].map(([v, t, l]) => `<div class="tile"><b>${v}</b><strong>${t}</strong><span>${l}</span></div>`).join("");
   $("strict").textContent = `Counting only exact trip numbers, ${num(h.strict_pct)}% ran.`;
   frequency();
   const keys = Object.keys(D.directions);
   const smax = top_(k.stations.flatMap(r => keys.map(d => r[d])));
-  table("stations", ["Station", ...Object.values(D.directions)], k.stations.map(r => [esc(r.name), ...keys.map(d => bar(r[d], smax, r.partial.includes(d) ? "part" : "", 180) +
-    (r.partial.includes(d) && r[d] != null ? ' <span class="key">part of day only</span>' : ""))]));
+  table("stations", ["Station", ...Object.values(D.directions)], k.stations.map(r => [esc(r.name), ...keys.map(d => bar(r[d], smax, r.partial.includes(d) ? "part" : "", 70))]));
   const gmax = top_(k.gaps.flatMap(r => [r.big_gap_pct, r.bunched_pct]));
   const by = Object.fromEntries(k.gaps.map(r => [r.time_bucket, r]));
-  table("gaps", ["Time of day", "Extra long gaps", "Bunched trains"],
+  table("gaps", ["Time of Day", "Long Gaps", "Bunched Trains"],
     D.buckets.filter(b => by[b]).map(b => [period(b), bar(by[b].big_gap_pct, gmax, "", 180, 0, "%"), bar(by[b].bunched_pct, gmax, "two", 180, 0, "%")]));
-  table("runs", ["From and to", "Direction", "Scheduled", "Typical", "Lost"],
+  table("runs", ["Segment", "Direction", "Scheduled", "Actual (Median)", "Over"],
     k.runs.map(r => [`${esc(r.from)} to ${esc(r.to)}`, esc(r.direction), duration(r.scheduled), duration(r.actual), duration(r.excess)]));
-  table("accuracy", ["Prediction made", "Right within 1 minute", "Typical miss"],
-    k.accuracy.map(r => [`${r.horizon_min} min before arrival`, bar(r.within, 100, "", 220, 0, "%"), `${num(r.typical, 0)} seconds`]));
+  table("accuracy", ["Made Before Arrival", "Within 1 Minute", "Median Error"],
+    k.accuracy.map(r => [`${r.horizon_min} min`, bar(r.within, 100, "", 220, 0, "%"), `${num(r.typical, 0)} seconds`]));
 }
 
 const stations = Object.values(D.kinds)[0].stations;
@@ -176,7 +202,6 @@ $("station").innerHTML = `<option value="all">All stations (average)</option>` +
 $("station").value = (stations.find(s => s.name.includes("Ditmars")) || {id: "all"}).id;
 $("direction").innerHTML = Object.entries(D.directions).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
 $("station").onchange = $("direction").onchange = frequency;
-$("kinds").innerHTML = "Show:";
 Object.keys(D.kinds).forEach(k => {
   const b = document.createElement("button");
   b.dataset.kind = k;
@@ -184,7 +209,18 @@ Object.keys(D.kinds).forEach(k => {
   b.onclick = () => show(k);
   $("kinds").append(b);
 });
+function open_(name) {
+  document.querySelectorAll("[data-panel]").forEach(p => p.hidden = p.dataset.panel !== name);
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
+  $("kinds").style.visibility = name === "method" ? "hidden" : "visible";
+}
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  history.replaceState(null, "", "#tab-" + b.dataset.tab);
+  open_(b.dataset.tab);
+});
 show(Object.keys(D.kinds)[0]);
+const wanted = location.hash.replace("#tab-", "");
+open_(document.querySelector(`[data-tab="${CSS.escape(wanted)}"]`) ? wanted : "overview");
 </script>
 </body>
 </html>
