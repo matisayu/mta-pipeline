@@ -54,14 +54,25 @@ def hourly(pairs: pd.DataFrame) -> dict:
     """Rows per platform and hour, plus the average platform under "all"."""
     columns = ["hour_local", "mean_actual", "mean_scheduled", "p90_actual", "n_actual"]
     table = headways_by(pairs, ["stop_id", "hour_local"]).reindex(columns=["stop_id", *columns])
+    # a stray train in an hour with no scheduled service is not a headway worth showing
+    days = pairs["service_date"].nunique()
+    table = table[table["mean_scheduled"].notna() | (table["n_actual"] >= days)]
     out = {stop: records(rows[columns]) for stop, rows in table.groupby("stop_id")}
     # platforms the route rarely serves would swamp the average
-    served = table["n_actual"] >= pairs["service_date"].nunique()
+    served = table["n_actual"] >= days
     for direction in DIRECTIONS:
         rows = table[served & table["stop_id"].str.endswith(direction)]
         average = rows.groupby("hour_local", as_index=False)[columns[1:3]].mean()
         out[f"all{direction}"] = records(average.reindex(columns=columns))
     return out
+
+
+def part_day(pairs: pd.DataFrame, full_hours: int = 16) -> set:
+    """Platforms with scheduled service in only part of the day."""
+    planned = pairs[pairs["source"] == "scheduled"]
+    counts = planned.groupby(["stop_id", "hour_local"]).size()
+    hours = counts[counts >= planned["service_date"].nunique()].groupby("stop_id").size()
+    return set(hours[hours < full_hours].index)
 
 
 def delivered(trips: pd.DataFrame, by: list) -> pd.DataFrame:
@@ -132,9 +143,11 @@ def build(silver_dir: Path, gold_dir: Path, route: str = "N") -> dict:
         stations = weighted_wait(w, ["stop_id", "direction"])
         stations["parent"] = stations["stop_id"].str[:-1]
         stations = stations[stations["parent"].isin(order)]
+        partial = part_day(boarding[boarding["day_type"] == kind])
         station_rows = []
         for parent in order:
             row = {"id": parent, "name": names.get(parent, parent)}
+            row["partial"] = [d for d in DIRECTIONS if parent + d in partial]
             for direction in DIRECTIONS:
                 hit = stations[
                     (stations["parent"] == parent) & (stations["direction"] == direction)
@@ -159,11 +172,12 @@ def build(silver_dir: Path, gold_dir: Path, route: str = "N") -> dict:
         r["scheduled"] /= r["n"]
         r["excess"] = r["actual"] - r["scheduled"]
         r = r.sort_values("excess", ascending=False).head(10)
-        r["segment"] = [
-            f"{names.get(a, a)} to {names.get(b, b)} "
-            f"({a[:-1]} to {b[:-1]}, {DIRECTIONS.get(b[-1], b[-1])})"
-            for a, b in zip(r["from_stop"], r["to_stop"], strict=True)
-        ]
+        r["from"] = [names.get(a, a) for a in r["from_stop"]]
+        r["to"] = [names.get(b, b) for b in r["to_stop"]]
+        r["direction"] = [DIRECTIONS.get(b[-1], b[-1]) for b in r["to_stop"]]
+        # some stations share a name across two platforms
+        repeated = r.duplicated(["from", "to", "direction"], keep=False)
+        r.loc[repeated, "from"] += " (platform " + r.loc[repeated, "from_stop"].str[:-1] + ")"
 
         e = errors[errors["day_type"] == kind]
         e = e.assign(error=e["error_s"].astype(float))
@@ -189,7 +203,7 @@ def build(silver_dir: Path, gold_dir: Path, route: str = "N") -> dict:
             "gaps": records(g[["time_bucket", "big_gap_pct", "bunched_pct"]]),
             "accuracy": records(accuracy),
             "hours": hourly(boarding[boarding["day_type"] == kind]),
-            "runs": records(r[["segment", "scheduled", "actual", "excess"]]),
+            "runs": records(r[["from", "to", "direction", "scheduled", "actual", "excess"]]),
         }
 
     heat = weighted_wait(wait, ["service_date", "time_bucket"])

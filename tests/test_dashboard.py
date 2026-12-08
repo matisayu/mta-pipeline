@@ -1,6 +1,6 @@
 import pandas as pd
 
-from dashboard.data import delivered, hourly, last_stops, weighted_wait
+from dashboard.data import delivered, hourly, last_stops, part_day, weighted_wait
 from dashboard.preview import render
 from silver.schedule import station_order
 
@@ -63,3 +63,15 @@ def test_last_stops_and_hourly_headways():
     )
     row = hourly(pairs)["AS"][0]
     assert (row["mean_actual"], row["mean_scheduled"], row["n_actual"]) == (21.0, 20.0, 2)
+
+
+def test_part_day_platforms_have_few_scheduled_hours():
+    pairs = pd.DataFrame(
+        {
+            "stop_id": ["A"] * 20 + ["B"] * 6,
+            "hour_local": [*range(20), *range(6)],
+            "service_date": "d",
+            "source": "scheduled",
+        }
+    )
+    assert part_day(pairs) == {"B"}
