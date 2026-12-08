@@ -110,14 +110,50 @@ def paired_trips(candidates: DataFrame) -> DataFrame:
     return grouped.select(F.inline(pair("trips")))
 
 
+def query(name: str) -> str:
+    return (SQL_DIR / f"{name}.sql").read_text()
+
+
+def depends(name: str) -> list:
+    """Sources and views the SQL of a view reads."""
+    if name == "trips_paired":
+        return ["trip_candidates"]
+    words = set(re.findall(r"\b(?:FROM|JOIN)\s+(\w+)", query(name)))
+    words |= set(re.findall(r"\bFROM capture_bounds, ([\w, ]+)", query(name)))
+    names = set(SOURCES) | set(VIEWS)
+    if name == "gold_capture_quality":
+        words |= {"silver_snapshots", "silver_actual_arrivals", "silver_quality_report"}
+    return sorted((words & names) - {name})
+
+
+def view(spark: SparkSession, name: str, route: str) -> DataFrame:
+    if name == "trips_paired":
+        return paired_trips(spark.table("trip_candidates"))
+    return spark.sql(time_helpers(query(name).format(**parameters(route))))
+
+
+def build_table(spark: SparkSession, name: str, read, route: str = "N") -> DataFrame:
+    """One persisted table. read(name) supplies the sources and other persisted tables."""
+    done = set()
+
+    def register(item: str) -> None:
+        if item in done:
+            return
+        done.add(item)
+        if item in SOURCES or (item in TABLES and item != name):
+            read(item).createOrReplaceTempView(item)
+            return
+        for other in depends(item):
+            register(other)
+        view(spark, item, route).createOrReplaceTempView(item)
+
+    register(name)
+    return spark.table(name)
+
+
 def build(spark: SparkSession, silver_dir: Path, route: str = "N") -> dict:
     for name in SOURCES:
         spark.read.parquet(str(silver_dir / name)).createOrReplaceTempView(name)
-    values = parameters(route)
     for name in VIEWS:
-        if name == "trips_paired":
-            frame = paired_trips(spark.table("trip_candidates"))
-        else:
-            frame = spark.sql(time_helpers((SQL_DIR / f"{name}.sql").read_text().format(**values)))
-        frame.createOrReplaceTempView(name)
+        view(spark, name, route).createOrReplaceTempView(name)
     return {name: spark.table(name) for name in TABLES}

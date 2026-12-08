@@ -114,6 +114,22 @@ def dim_stops(tables: dict) -> pd.DataFrame:
     )
 
 
+def station_order(schedule: pd.DataFrame, route: str) -> list:
+    """Parent station ids north to south, merging every southbound pattern."""
+    south = schedule[(schedule["route_id"] == route) & schedule["stop_id"].str.endswith("S")]
+    south = south.sort_values(["service_date", "static_trip_id", "stop_sequence"])
+    patterns = south.groupby(["service_date", "static_trip_id"])["stop_id"].agg(tuple)
+    order = []
+    # longest first, then each missing stop goes after the one before it
+    for pattern in sorted(set(patterns), key=lambda p: (-len(p), p)):
+        previous = -1
+        for stop in (s[:-1] for s in pattern):
+            if stop not in order:
+                order.insert(previous + 1, stop)
+            previous = order.index(stop)
+    return order
+
+
 def previous_day(day: str) -> str:
     return (date.fromisoformat(day) - timedelta(days=1)).isoformat()
 

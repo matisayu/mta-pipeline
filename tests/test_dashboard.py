@@ -1,7 +1,8 @@
 import pandas as pd
 
-from dashboard.data import delivered, station_order, weighted_wait
+from dashboard.data import delivered, weighted_wait
 from dashboard.preview import render
+from silver.schedule import station_order
 
 
 def test_wait_is_weighted_by_trains_and_skips_low_samples():
