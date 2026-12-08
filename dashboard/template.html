@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>N train reliability (draft)</title>
+<style>
+:root{--page:#f9f9f9;--card:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--s1:#257de0;--s2:#f47230}
+@media (prefers-color-scheme:dark){:root{--page:#0b0b0b;--card:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--s1:#338ced;--s2:#e76624}}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px}
+h1{margin:0;font-size:24px}h2{font-size:16px;margin:0 0 2px}
+.sub{color:var(--ink2);margin:0 0 12px}
+section,.tile{background:var(--card);border:1px solid var(--grid);border-radius:8px;padding:16px;margin-top:16px;overflow-x:auto}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.tile b{display:block;font-size:30px;font-weight:600}.tile span{color:var(--ink2)}
+nav{margin-top:16px;display:flex;gap:8px}
+button{font:inherit;padding:5px 14px;border-radius:6px;border:1px solid var(--grid);background:var(--card);color:var(--ink);cursor:pointer;text-transform:capitalize}
+button[aria-pressed=true]{background:var(--s1);border-color:var(--s1);color:#fff}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:3px 8px;border-bottom:1px solid var(--grid);font-variant-numeric:tabular-nums}
+th{color:var(--ink2);font-weight:500}
+.bar{display:inline-block;height:10px;border-radius:0 4px 4px 0;background:var(--s1);margin-right:6px}
+.bar.two{background:var(--s2)}
+.key i{display:inline-block;width:10px;height:10px;margin:0 4px 0 12px;background:var(--s1)}.key i.two{background:var(--s2)}
+.heat td{text-align:center;border:2px solid var(--card);border-radius:4px}
+</style>
+</head>
+<body>
+<main>
+<h1 id="title"></h1>
+<p class="sub" id="range"></p>
+<nav id="kinds"></nav>
+<div class="tiles" id="tiles"></div>
+<section><h2>Extra wait by day</h2><p class="sub">Minutes a rider waits beyond the schedule, on average. All day types.</p><table id="daily"></table></section>
+<section><h2>When it is worst</h2><p class="sub">Extra wait in minutes by day and time of day. Darker is worse.</p><table class="heat" id="heat"></table></section>
+<section><h2>Where it is worst</h2><p class="sub">Extra wait in minutes by station, in line order. Service changes can affect single stations, and the end of each direction is the least reliable.</p><table id="stations"></table></section>
+<section><h2>Gaps and bunching</h2><p class="sub">Share of trains arriving more than twice the scheduled headway apart, or under a quarter of it. <span class="key"><i></i>Big gap<i class="two"></i>Bunched</span></p><table id="gaps"></table></section>
+<section><h2>Slowest segments</h2><p class="sub">Ten stop to stop runs furthest over schedule, in seconds. Only trips matched to the schedule.</p><table id="runs"></table></section>
+<section><h2>Can these numbers be trusted?</h2><p class="sub" id="quality"></p><table id="trust"></table></section>
+<section><h2>Definitions</h2>
+<p><b>Extra wait:</b> expected wait for a rider arriving at random, sum(h&sup2;) / (2 &times; sum(h)), actual minus scheduled. Averaged over station and time of day cells weighted by trains. Cells with fewer than 10 samples are left out.</p>
+<p><b>Service delivered:</b> scheduled trips seen running, including trips that likely ran under a different id.</p>
+<p>These are this project's definitions, not official MTA metrics.</p></section>
+</main>
+<script>
+const D = __DATA__;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const num = (v, d = 1) => v == null ? "n/a" : v.toFixed(d);
+const day = s => new Date(s + "T12:00:00").toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"});
+const bar = (v, max, cls = "", width = 220, d = 1) =>
+  v == null ? "n/a" : `<span class="bar ${cls}" style="width:${Math.max(0, v) / max * width}px" title="${num(v, 2)}"></span>${num(v, d)}`;
+const table = (id, head, rows) => $(id).innerHTML =
+  `<tr>${head.map(h => `<th>${h}</th>`).join("")}</tr>` + rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("");
+const top_ = values => Math.max(...values.filter(v => v != null), 0.001);
+
+$("title").textContent = `${D.route} train reliability`;
+$("range").textContent = `${day(D.dates[0])} to ${day(D.dates.at(-1))}. Draft preview of the dashboard.`;
+
+const dmax = top_(D.daily.map(r => r.excess));
+table("daily", ["Day", "Extra wait (min)", "Service delivered"],
+  D.daily.map(r => [day(r.service_date), bar(r.excess, dmax, "", 420, 2), num(r.pct) + "%"]));
+
+const cell = Object.fromEntries(D.heat.map(r => [r.service_date + r.time_bucket, r.excess]));
+const hmax = top_(D.heat.map(r => r.excess));
+$("heat").innerHTML = `<tr><th>Day</th>${D.buckets.map(b => `<th>${b}</th>`).join("")}</tr>` +
+  D.dates.map(d => `<tr><th>${day(d)}</th>` + D.buckets.map(b => {
+    const v = cell[d + b];
+    if (v == null) return "<td>n/a</td>";
+    const share = Math.max(0, v) / hmax;
+    return `<td style="background:color-mix(in srgb,var(--s1) ${Math.round(share * 100)}%,var(--card));color:${share > .55 ? "#fff" : "var(--ink)"}">${num(v)}</td>`;
+  }).join("") + "</tr>").join("");
+
+$("quality").textContent = `${D.quality.coverage_pct}% of expected snapshots captured, longest gap ${D.quality.longest_gap_min} minutes, ${D.quality.match_pct}% of arrivals matched to the schedule, ${D.quality.checks_failed} failed checks.`;
+table("trust", ["Day", "Headways measured", "Excluded (gaps and edges)"],
+  D.trust.filter(r => D.dates.includes(r.service_date)).map(r => [day(r.service_date), r.headways, r.excluded]));
+
+function show(kind) {
+  const k = D.kinds[kind], h = k.headline;
+  document.querySelectorAll("#kinds button").forEach(b => b.setAttribute("aria-pressed", b.textContent === kind));
+  $("tiles").innerHTML = [
+    [num(h.excess, 1) + " min", `extra wait (${num(h.actual)} actual, ${num(h.scheduled)} scheduled)`],
+    [num(h.delivered_pct) + "%", `service delivered (${num(h.strict_pct)}% by exact trip id)`],
+    [num(h.big_gap_pct) + "%", "of headways were more than twice the schedule"],
+  ].map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("");
+  const names = Object.values(D.directions), keys = Object.keys(D.directions);
+  const smax = top_(k.stations.flatMap(r => keys.map(d => r[d])));
+  table("stations", ["Station", ...names], k.stations.map(r => [esc(r.name), ...keys.map(d => bar(r[d], smax))]));
+  const gmax = top_(k.gaps.flatMap(r => [r.big_gap_pct, r.bunched_pct]));
+  const by = Object.fromEntries(k.gaps.map(r => [r.time_bucket, r]));
+  table("gaps", ["Time of day", "Big gap %", "Bunched %"],
+    D.buckets.filter(b => by[b]).map(b => [b, bar(by[b].big_gap_pct, gmax), bar(by[b].bunched_pct, gmax, "two")]));
+  table("runs", ["Segment", "Scheduled", "Actual", "Over"],
+    k.runs.map(r => [esc(r.segment), num(r.scheduled, 0), num(r.actual, 0), num(r.excess, 0)]));
+}
+Object.keys(D.kinds).forEach(k => {
+  const b = document.createElement("button");
+  b.textContent = k;
+  b.onclick = () => show(k);
+  $("kinds").append(b);
+});
+show(Object.keys(D.kinds)[0]);
+</script>
+</body>
+</html>
