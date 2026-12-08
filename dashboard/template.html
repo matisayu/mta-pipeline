@@ -109,7 +109,7 @@ function show(kind) {
   $("tiles").innerHTML = [
     [num(h.excess, 1) + " min", `extra wait (${num(h.actual)} actual, ${num(h.scheduled)} scheduled)`],
     [num(h.delivered_pct) + "%", `service delivered (${num(h.strict_pct)}% by exact trip id)`],
-    [num(h.big_gap_pct) + "%", "of headways were more than twice the schedule"],
+    [num(h.big_gap_pct) + "%", "of waits between trains were more than double the scheduled gap"],
   ].map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("");
   const names = Object.values(D.directions), keys = Object.keys(D.directions);
   const smax = top_(k.stations.flatMap(r => keys.map(d => r[d])));
