@@ -8,7 +8,7 @@ The feed only shows the present moment, so anything not saved is lost. The first
 
 One week of the N train, Nov 30 to Dec 6, 2026:
 
-- Riders waited about **1.9 minutes longer** than scheduled on an average weekday, and 2.8 on the worst day, Friday Dec 4.
+- Riders waited about **1.8 minutes longer** than scheduled on an average weekday, and 2.7 on the worst day, Friday Dec 4.
 - **90.8%** of scheduled weekday trips ran (81.5% under their exact trip id).
 - The feed's prediction was within a minute of the train **90%** of the time one minute out, **59%** at five minutes and **45%** at ten.
 - 99.8% of expected snapshots were captured.

@@ -15,6 +15,7 @@ section,.tile{background:var(--card);border:1px solid var(--grid);border-radius:
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .tile b{display:block;font-size:30px;font-weight:600}.tile span{color:var(--ink2)}
 nav{margin-top:16px;display:flex;gap:8px}
+select{font:inherit;padding:5px 8px;border-radius:6px;border:1px solid var(--grid);background:var(--card);color:var(--ink)}
 button{font:inherit;padding:5px 14px;border-radius:6px;border:1px solid var(--grid);background:var(--card);color:var(--ink);cursor:pointer;text-transform:capitalize}
 button[aria-pressed=true]{background:var(--s1);border-color:var(--s1);color:#fff}
 table{border-collapse:collapse;width:100%}
@@ -32,15 +33,18 @@ th{color:var(--ink2);font-weight:500}
 <p class="sub" id="range"></p>
 <nav id="kinds"></nav>
 <div class="tiles" id="tiles"></div>
+<section><h2>How often does a train come?</h2><p class="sub">Average minutes between trains, hour by hour. <span class="key"><i></i>Actual<i class="two"></i>Scheduled</span></p>
+<p><select id="station" aria-label="Station"></select> <select id="direction" aria-label="Direction"></select></p>
+<table id="periods"></table><br><table id="hours"></table></section>
 <section><h2>Extra wait by day</h2><p class="sub">Minutes a rider waits beyond the schedule, on average. All day types.</p><table id="daily"></table></section>
 <section><h2>When it is worst</h2><p class="sub">Extra wait in minutes by day and time of day. A stronger color is worse.</p><table class="heat" id="heat"></table></section>
-<section><h2>Where it is worst</h2><p class="sub">Extra wait in minutes by station, in line order. Service changes can affect single stations, and the end of each direction is the least reliable.</p><table id="stations"></table></section>
+<section><h2>Where it is worst</h2><p class="sub">Extra wait in minutes by station, in line order. Service changes can affect single stations. The last stop of each direction is left out.</p><table id="stations"></table></section>
 <section><h2>Gaps and bunching</h2><p class="sub">Share of trains arriving more than twice the scheduled headway apart, or under a quarter of it. <span class="key"><i></i>Big gap<i class="two"></i>Bunched</span></p><table id="gaps"></table></section>
 <section><h2>Slowest segments</h2><p class="sub">Ten stop to stop runs furthest over schedule, in seconds. Only trips matched to the schedule.</p><table id="runs"></table></section>
 <section><h2>How good are the countdown predictions?</h2><p class="sub">What the feed predicted some minutes before a train was seen stopped. A positive bias means the predicted time was later than that.</p><table id="accuracy"></table></section>
 <section><h2>Can these numbers be trusted?</h2><p class="sub" id="quality"></p><table id="trust"></table></section>
 <section><h2>Definitions</h2>
-<p><b>Extra wait:</b> expected wait for a rider arriving at random, sum(h&sup2;) / (2 &times; sum(h)), actual minus scheduled. Averaged over station and time of day cells weighted by trains. Cells with fewer than 10 samples are left out.</p>
+<p><b>Extra wait:</b> expected wait for a rider arriving at random, sum(h&sup2;) / (2 &times; sum(h)), actual minus scheduled. Averaged over station and time of day cells weighted by trains. Cells with fewer than 10 samples are left out, as is the last stop of each direction, where nobody boards and arrivals are under-recorded.</p>
 <p><b>Service delivered:</b> scheduled trips seen running, including trips that likely ran under a different id.</p>
 <p><b>Prediction error:</b> predicted time minus the first report of the train stopped at the station. The feed gives one time per stop that tracks departure more than arrival, so small errors are partly definitional.</p>
 <p>These are this project's definitions, not official MTA metrics.</p></section>
@@ -78,8 +82,29 @@ $("quality").textContent = `${D.quality.coverage_pct}% of expected snapshots cap
 table("trust", ["Day", "Headways measured", "Excluded (gaps and edges)"],
   D.trust.filter(r => D.dates.includes(r.service_date)).map(r => [day(r.service_date), r.headways, r.excluded]));
 
+const PERIODS = {overnight: [0, 6], morning: [6, 10], midday: [10, 15], afternoon: [15, 20], evening: [20, 24]};
+const clock = h => `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`;
+let current;
+function frequency() {
+  const parent = $("station").value, direction = $("direction").value;
+  const rows = D.kinds[current].hours[parent + direction] || [];
+  const max = top_(rows.flatMap(r => [r.mean_actual, r.mean_scheduled]));
+  const pair = r => `${bar(r.mean_actual, max, "", 300)}<br>${bar(r.mean_scheduled, max, "two", 300)}`;
+  // each hour counts equally within a period
+  const mean = values => values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+  table("periods", ["Time of day", "Actual (min)", "Scheduled (min)"], Object.entries(PERIODS).map(([name, [from, to]]) => {
+    const inside = rows.filter(r => r.hour_local >= from && r.hour_local < to);
+    return [`${name} (${clock(from)} to ${clock(to % 24)})`, ...["mean_actual", "mean_scheduled"].map(k => num(mean(inside.map(r => r[k]).filter(v => v != null))))];
+  }));
+  const single = parent !== "all";
+  table("hours", ["Hour", "Minutes between trains", ...(single ? ["9 in 10 gaps under", "Trains measured"] : [])],
+    rows.map(r => [clock(r.hour_local), pair(r), ...(single ? [num(r.p90_actual), r.n_actual ?? 0] : [])]));
+}
+
 function show(kind) {
+  current = kind;
   const k = D.kinds[kind], h = k.headline;
+  frequency();
   document.querySelectorAll("#kinds button").forEach(b => b.setAttribute("aria-pressed", b.textContent === kind));
   $("tiles").innerHTML = [
     [num(h.excess, 1) + " min", `extra wait (${num(h.actual)} actual, ${num(h.scheduled)} scheduled)`],
@@ -98,6 +123,12 @@ function show(kind) {
   table("runs", ["Segment", "Scheduled", "Actual", "Over"],
     k.runs.map(r => [esc(r.segment), num(r.scheduled, 0), num(r.actual, 0), num(r.excess, 0)]));
 }
+const stations = Object.values(D.kinds)[0].stations;
+$("station").innerHTML = `<option value="all">All stations (average)</option>` +
+  stations.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
+$("station").value = (stations.find(s => s.name.includes("Ditmars")) || {id: "all"}).id;
+$("direction").innerHTML = Object.entries(D.directions).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+$("station").onchange = $("direction").onchange = frequency;
 Object.keys(D.kinds).forEach(k => {
   const b = document.createElement("button");
   b.textContent = k;

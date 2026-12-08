@@ -31,6 +31,39 @@ def weighted_wait(rows: pd.DataFrame, by: list) -> pd.DataFrame:
     )
 
 
+def last_stops(schedule: pd.DataFrame, route: str) -> list:
+    """The usual final platform in each direction, where nobody boards."""
+    rows = schedule[schedule["route_id"] == route]
+    last = rows.sort_values("stop_sequence").groupby(["service_date", "static_trip_id"])
+    ends = last["stop_id"].last()
+    return [ends[ends.str.endswith(d)].mode().iloc[0] for d in DIRECTIONS]
+
+
+def headways_by(pairs: pd.DataFrame, by: list) -> pd.DataFrame:
+    """Average headway in minutes, actual beside scheduled."""
+    minutes = pairs.assign(minutes=pairs["headway_s"].astype(float) / 60)
+    grouped = minutes.groupby(by + ["source"])["minutes"]
+    table = grouped.agg(["size", "mean", lambda s: s.quantile(0.9)])
+    table.columns = ["n", "mean", "p90"]
+    wide = table.unstack("source")
+    wide.columns = [f"{value}_{source}" for value, source in wide.columns]
+    return wide.reset_index()
+
+
+def hourly(pairs: pd.DataFrame) -> dict:
+    """Rows per platform and hour, plus the average platform under "all"."""
+    columns = ["hour_local", "mean_actual", "mean_scheduled", "p90_actual", "n_actual"]
+    table = headways_by(pairs, ["stop_id", "hour_local"]).reindex(columns=["stop_id", *columns])
+    out = {stop: records(rows[columns]) for stop, rows in table.groupby("stop_id")}
+    # platforms the route rarely serves would swamp the average
+    served = table["n_actual"] >= pairs["service_date"].nunique()
+    for direction in DIRECTIONS:
+        rows = table[served & table["stop_id"].str.endswith(direction)]
+        average = rows.groupby("hour_local", as_index=False)[columns[1:3]].mean()
+        out[f"all{direction}"] = records(average.reindex(columns=columns))
+    return out
+
+
 def delivered(trips: pd.DataFrame, by: list) -> pd.DataFrame:
     columns = ["delivered", "likely_relabelled", "missing"]
     total = trips.groupby(by, as_index=False)[columns].sum()
@@ -76,8 +109,14 @@ def build(silver_dir: Path, gold_dir: Path, route: str = "N") -> dict:
     errors = kept(gold("fact_prediction_error"))
     errors = errors[errors["reason"] == ""]
 
+    schedule = silver("silver_schedule_stop_times")
+    ends = last_stops(schedule, route)
+    wait = wait[~wait["stop_id"].isin(ends)]
+    gaps = gaps[~gaps["stop_id"].isin(ends)]
+    boarding = headways[(headways["reason"] == "") & ~headways["stop_id"].isin(ends)]
+
     names = silver("dim_stops").set_index("stop_id")["stop_name"].to_dict()
-    order = station_order(silver("silver_schedule_stop_times"), route)
+    order = station_order(schedule, route)
 
     daily = weighted_wait(wait, ["service_date", "day_type"]).merge(
         delivered(trips, ["service_date"]), on="service_date"
@@ -95,7 +134,7 @@ def build(silver_dir: Path, gold_dir: Path, route: str = "N") -> dict:
         stations = stations[stations["parent"].isin(order)]
         station_rows = []
         for parent in order:
-            row = {"name": names.get(parent, parent)}
+            row = {"id": parent, "name": names.get(parent, parent)}
             for direction in DIRECTIONS:
                 hit = stations[
                     (stations["parent"] == parent) & (stations["direction"] == direction)
@@ -149,6 +188,7 @@ def build(silver_dir: Path, gold_dir: Path, route: str = "N") -> dict:
             "stations": station_rows,
             "gaps": records(g[["time_bucket", "big_gap_pct", "bunched_pct"]]),
             "accuracy": records(accuracy),
+            "hours": hourly(boarding[boarding["day_type"] == kind]),
             "runs": records(r[["segment", "scheduled", "actual", "excess"]]),
         }
 
