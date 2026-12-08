@@ -1,6 +1,6 @@
 import pandas as pd
 
-from dashboard.data import delivered, weighted_wait
+from dashboard.data import delivered, hourly, last_stops, weighted_wait
 from dashboard.preview import render
 from silver.schedule import station_order
 
@@ -39,3 +39,27 @@ def test_station_order_merges_a_branching_pattern():
     schedule = pd.DataFrame(rows, columns=["static_trip_id", "stop_sequence", "stop_id"])
     schedule["service_date"], schedule["route_id"] = "2026-11-30", "N"
     assert station_order(schedule, "N") == ["A", "X", "B", "C", "D"]
+
+
+def test_last_stops_and_hourly_headways():
+    schedule = pd.DataFrame(
+        {
+            "route_id": "N",
+            "service_date": "d",
+            "static_trip_id": ["s", "s", "n", "n"],
+            "stop_sequence": [1, 2, 1, 2],
+            "stop_id": ["AS", "BS", "BN", "AN"],
+        }
+    )
+    assert last_stops(schedule, "N") == ["BS", "AN"]
+    pairs = pd.DataFrame(
+        {
+            "stop_id": "AS",
+            "hour_local": 2,
+            "service_date": "d",
+            "source": ["actual", "actual", "scheduled"],
+            "headway_s": [1200, 1320, 1200],
+        }
+    )
+    row = hourly(pairs)["AS"][0]
+    assert (row["mean_actual"], row["mean_scheduled"], row["n_actual"]) == (21.0, 20.0, 2)
