@@ -4,20 +4,32 @@ A data engineering project on Azure that captures the MTA's real-time subway fee
 
 The feed only shows the present moment, so anything not saved is lost. The first milestone is therefore a durable, monitored collector that saves every snapshot permanently. Processing is built on top of that raw history.
 
+## First results
+
+One week of the N train, Nov 30 to Dec 6, 2026:
+
+- Riders waited about **1.9 minutes longer** than scheduled on an average weekday, and 2.8 on the worst day, Friday Dec 4.
+- **90.8%** of scheduled weekday trips ran (81.5% under their exact trip id).
+- The feed's prediction was within a minute of the train **90%** of the time one minute out, **59%** at five minutes and **45%** at ten.
+- 99.8% of expected snapshots were captured.
+
+These are one week of data with planned service changes on every day, and this project's own definitions, not official MTA metrics.
+
+![Draft dashboard built from the gold tables](docs/images/dashboard.png)
+
 ## Architecture
 
+```mermaid
+flowchart LR
+    feed[MTA GTFS-Realtime<br>NQRW feed] -->|every 30 s| fn[Azure Function]
+    static[MTA static schedule] -->|hourly| fn
+    fn --> bronze[(ADLS Gen2<br>bronze, raw)]
+    bronze --> silver[(silver<br>runs, arrivals, schedule match)]
+    silver --> gold[(gold<br>headways, wait, delivery, accuracy)]
+    gold --> dash[Dashboard]
 ```
-MTA NQRW GTFS-Realtime feed
-        |  every 30 seconds
-        v
-Azure Function (timer trigger, Consumption plan)
-        |  raw protobuf bytes + metadata, never overwritten
-        v
-ADLS Gen2 data lake, bronze container
-        |
-        v   (planned)
-Databricks: bronze Delta -> silver -> gold  ->  Power BI
-```
+
+Running today: the collector and the schedule archive in Azure. Silver, gold and the job tasks run and are tested locally. The Databricks workspace and Unity Catalog exist, but no job has run on a cluster yet, and the dashboard is a local draft.
 
 Application Insights collects the Function's logs. A log alert emails the owner if no snapshot has been saved for 15 minutes.
 
@@ -63,10 +75,11 @@ A second timer Function checks both schedule files every hour and saves a versio
 | `databricks.yml`, `resources/` | Databricks job definition (not yet run on a cluster) |
 | `infra/data/` | Terraform for the data lake (storage account, medallion containers, delete lock) |
 | `infra/collector/` | Terraform for the Function, logs, identity role and alert |
+| `infra/unity/` | Terraform for Unity Catalog access to the lake |
 | `infra/databricks/` | Terraform for the Databricks workspace and its lake access |
 | `infra/bootstrap.sh` | One-time creation of the Terraform remote state storage |
 | `tests/` | Unit tests |
-| `.github/workflows/ci.yml` | Lint, tests, and Terraform format and validate for both roots |
+| `.github/workflows/ci.yml` | Lint, tests, and Terraform format and validate |
 
 ## Local development
 
@@ -114,11 +127,10 @@ python -m gold.run_gold data/week/silver data/week/gold
 
 - [x] Durable collector for the NQRW feed, with alerting
 - [x] Archive the static GTFS schedule on every change, for time-aware joins
-- [ ] Bronze Delta tables with Databricks Auto Loader
-- [x] Decode snapshots with the MTA protobuf extensions and collapse predictions into runs (local prototype)
-- [x] Infer actual arrivals, match them to the schedule version in effect, and check data quality (local, one day in about 30 seconds)
-- [x] Gold: headways and expected wait (excess wait) per platform, day type and time bucket, with capture gaps excluded
-- [x] Gold: schedule adherence, service delivered, gaps and bunching, run times, capture quality (dwell deferred: the feed cannot support it reliably)
-- [ ] Port silver and gold to Databricks (Auto Loader, Delta tables)
-- [ ] Gold: actual versus scheduled headways and wait times for the N train
-- [ ] Power BI scorecard, Airflow for batch loads and backfills
+- [x] Silver: decode with the MTA extensions, collapse predictions into runs, infer arrivals, match the schedule in effect, check quality
+- [x] Gold: headways and excess wait, adherence, service delivered, gaps and bunching, run times, prediction accuracy
+- [x] Port silver and gold to PySpark and Spark SQL, matching the pandas results
+- [x] Databricks job definition, one task per table
+- [ ] Run on Databricks with Auto Loader and Delta tables
+- [ ] Power BI scorecard
+- [ ] Airflow for batch loads and backfills
