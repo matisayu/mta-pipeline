@@ -66,16 +66,37 @@ def arrival_rows(schedule):
     return pd.DataFrame(rows)
 
 
+def prediction_rows(arrivals):
+    rows = []
+    for item in arrivals.to_dict("records"):
+        actual = item["actual_arrival_ts"]
+        for start, end, error in [(-1900, -700, 200), (-670, -200, 90), (-170, -100, 20)]:
+            rows.append(
+                {
+                    "start_date": item["start_date"],
+                    "trip_id": item["trip_id"],
+                    "stop_id": item["stop_id"],
+                    "route_id": "N",
+                    "predicted_arrival": actual + error,
+                    "first_seen_ts": actual + start,
+                    "last_seen_ts": actual + end,
+                }
+            )
+    return pd.DataFrame(rows)
+
+
 def write_silver(directory):
     schedule = schedule_rows()
     # one 400 second capture gap
     times = [BASE + 30 * i for i in range(300) if not 100 < i < 114]
     snapshots = pd.DataFrame({"header_ts": times, "status": "ok"})
     snapshots["gap_before_s"] = snapshots["header_ts"].diff().astype("Int64")
+    tables_arrivals = arrival_rows(schedule)
     tables = {
-        "silver_actual_arrivals": arrival_rows(schedule),
+        "silver_actual_arrivals": tables_arrivals,
         "silver_schedule_stop_times": schedule,
         "silver_snapshots": snapshots,
+        "silver_stop_predictions": prediction_rows(tables_arrivals),
         "silver_quality_report": pd.DataFrame({"check": ["a"], "status": ["warn"]}),
         "dim_service_date": pd.DataFrame(
             [{"service_date": DAY, "day_type": "weekday", "is_service_change": False}]

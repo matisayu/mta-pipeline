@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from gold import adherence, gaps_bunching, runtimes, service
+from gold import adherence, gaps_bunching, predictions, runtimes, service
 from gold.headways import GROUP, actual_pairs, capture_gaps, compare, scheduled_pairs
 from gold.quality import capture_quality
 
@@ -112,6 +112,15 @@ def build(silver_dir: Path, out_dir: Path, route: str = "N") -> dict:
     segments = runtimes.segment_facts(arrivals, route, gaps, window, service_dates)
     write_table(segments, out_dir, "fact_segment")
     write_table(runtimes.summarize(segments), out_dir, "gold_run_times")
+
+    runs = pd.read_parquet(
+        silver_dir / "silver_stop_predictions",
+        columns=predictions.TRIP_STOP + ["predicted_arrival", "first_seen_ts", "last_seen_ts"],
+        filters=[("route_id", "==", route)],
+    )
+    errors = predictions.error_facts(arrivals, runs, route, gaps, window, service_dates)
+    write_table(errors, out_dir, "fact_prediction_error")
+    write_table(predictions.summarize(errors), out_dir, "gold_prediction_accuracy")
 
     report = pd.read_parquet(silver_dir / "silver_quality_report")
     quality = capture_quality(snapshots, report, arrivals, pairs, trips)

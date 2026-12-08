@@ -87,6 +87,9 @@ def build(silver_dir: Path, gold_dir: Path, route: str = "N") -> dict:
     runs = kept(gold("gold_run_times"))
     headways = kept(gold("fact_headway"))
 
+    errors = kept(gold("fact_prediction_error"))
+    errors = errors[errors["reason"] == ""]
+
     names = silver("dim_stops").set_index("stop_id")["stop_name"].to_dict()
     order = station_order(silver("silver_schedule_stop_times"), route)
 
@@ -137,6 +140,15 @@ def build(silver_dir: Path, gold_dir: Path, route: str = "N") -> dict:
             for a, b in zip(r["from_stop"], r["to_stop"], strict=True)
         ]
 
+        e = errors[errors["day_type"] == kind]
+        e = e.assign(error=e["error_s"].astype(float))
+        accuracy = e.groupby("horizon_min", as_index=False).agg(
+            n=("error", "size"),
+            bias=("error", "median"),
+            typical=("error", lambda s: s.abs().median()),
+            within=("error", lambda s: 100 * (s.abs() <= 60).mean()),
+        )
+
         headline = weighted_wait(w, ["route_id"]).iloc[0]
         service = delivered(trips[trips["day_type"] == kind], ["route_id"]).iloc[0]
         kinds[kind] = {
@@ -150,6 +162,7 @@ def build(silver_dir: Path, gold_dir: Path, route: str = "N") -> dict:
             },
             "stations": station_rows,
             "gaps": records(g[["time_bucket", "big_gap_pct", "bunched_pct"]]),
+            "accuracy": records(accuracy),
             "runs": records(r[["segment", "scheduled", "actual", "excess"]]),
         }
 

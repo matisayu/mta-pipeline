@@ -7,7 +7,16 @@ import pandas as pd
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
-from gold import adherence, gaps_bunching, headways, points, quality, runtimes, service
+from gold import (
+    adherence,
+    gaps_bunching,
+    headways,
+    points,
+    predictions,
+    quality,
+    runtimes,
+    service,
+)
 from gold.buckets import BUCKET_EDGES, BUCKET_NAMES, NEW_YORK, RAIL_DAY_START_HOUR
 from silver.runs import GAP_S
 
@@ -15,6 +24,7 @@ SQL_DIR = Path(__file__).parent / "sql"
 SOURCES = [
     "silver_actual_arrivals",
     "silver_schedule_stop_times",
+    "silver_stop_predictions",
     "silver_snapshots",
     "silver_quality_report",
     "dim_service_date",
@@ -37,6 +47,8 @@ VIEWS = [
     "fact_trip_service",
     "gold_service_delivered",
     "gold_capture_quality",
+    "fact_prediction_error",
+    "gold_prediction_accuracy",
 ]
 TABLES = [v for v in VIEWS if v.startswith(("fact_", "gold_"))]
 TRIP_COLUMNS = (
@@ -48,6 +60,7 @@ TRIP_COLUMNS = (
 def parameters(route: str) -> dict:
     return {
         "ROUTE": route,
+        "HORIZONS": ", ".join(map(str, predictions.HORIZONS_MIN)),
         "GAP_S": GAP_S,
         "MAX_HEADWAY_S": headways.MAX_HEADWAY_S,
         "MIN_SAMPLE": headways.MIN_SAMPLE,

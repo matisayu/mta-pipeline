@@ -37,10 +37,12 @@ th{color:var(--ink2);font-weight:500}
 <section><h2>Where it is worst</h2><p class="sub">Extra wait in minutes by station, in line order. Service changes can affect single stations, and the end of each direction is the least reliable.</p><table id="stations"></table></section>
 <section><h2>Gaps and bunching</h2><p class="sub">Share of trains arriving more than twice the scheduled headway apart, or under a quarter of it. <span class="key"><i></i>Big gap<i class="two"></i>Bunched</span></p><table id="gaps"></table></section>
 <section><h2>Slowest segments</h2><p class="sub">Ten stop to stop runs furthest over schedule, in seconds. Only trips matched to the schedule.</p><table id="runs"></table></section>
+<section><h2>How good are the countdown predictions?</h2><p class="sub">What the feed predicted some minutes before a train was seen stopped. A positive bias means the predicted time was later than that.</p><table id="accuracy"></table></section>
 <section><h2>Can these numbers be trusted?</h2><p class="sub" id="quality"></p><table id="trust"></table></section>
 <section><h2>Definitions</h2>
 <p><b>Extra wait:</b> expected wait for a rider arriving at random, sum(h&sup2;) / (2 &times; sum(h)), actual minus scheduled. Averaged over station and time of day cells weighted by trains. Cells with fewer than 10 samples are left out.</p>
 <p><b>Service delivered:</b> scheduled trips seen running, including trips that likely ran under a different id.</p>
+<p><b>Prediction error:</b> predicted time minus the first report of the train stopped at the station. The feed gives one time per stop that tracks departure more than arrival, so small errors are partly definitional.</p>
 <p>These are this project's definitions, not official MTA metrics.</p></section>
 </main>
 <script>
@@ -91,6 +93,8 @@ function show(kind) {
   const by = Object.fromEntries(k.gaps.map(r => [r.time_bucket, r]));
   table("gaps", ["Time of day", "Big gap %", "Bunched %"],
     D.buckets.filter(b => by[b]).map(b => [b, bar(by[b].big_gap_pct, gmax), bar(by[b].bunched_pct, gmax, "two")]));
+  table("accuracy", ["Minutes before", "Within 1 minute", "Typical error (s)", "Bias (s)", "Cases"],
+    k.accuracy.map(r => [r.horizon_min, bar(r.within, 100), num(r.typical, 0), num(r.bias, 0), r.n]));
   table("runs", ["Segment", "Scheduled", "Actual", "Over"],
     k.runs.map(r => [esc(r.segment), num(r.scheduled, 0), num(r.actual, 0), num(r.excess, 0)]));
 }
