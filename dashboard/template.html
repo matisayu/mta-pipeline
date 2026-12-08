@@ -35,8 +35,9 @@ th{color:var(--ink2);font-weight:500;font-size:13px}
 .legend i,.legend i+i{margin:0 5px 0 0}.legend i~i{margin-left:14px}
 .close{background:var(--s1)!important}.near{background:color-mix(in srgb,var(--s1) 45%,var(--card))!important}.far{background:var(--grid)!important}
 .split100{display:flex;gap:2px;height:24px}.split100 div{display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:3px;font-size:12px}
-.split100 .close{color:#fff}
-#accuracy td:first-child{white-space:nowrap;width:1%}
+.split100 .close,.split100 .long{color:#fff}
+.even{background:var(--grid)!important}.long{background:var(--s2)!important}
+#accuracy td:first-child,#gaps td:first-child{white-space:nowrap;width:1%}
 .chart{display:flex;align-items:flex-end;gap:3px;height:150px;margin-top:10px;border-bottom:1px solid var(--grid)}
 .col{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:2px;height:100%}
 .col div{width:45%;max-width:12px;background:var(--s1);border-radius:3px 3px 0 0}.col div+div{background:var(--s2)}
@@ -65,30 +66,36 @@ footer{color:var(--ink2);font-size:13px;margin-top:18px}
 
 <div data-panel="overview">
 <div class="tiles" id="tiles"></div>
-<section><h2>Daily Performance</h2><p class="sub">All days. Extra wait is time beyond the schedule.</p><table id="daily"></table></section>
+<section><h2>Performance by Day</h2><p class="sub">Extra wait is how much longer riders waited than the schedule planned.</p><table id="daily"></table></section>
 </div>
 
 <div data-panel="stations" class="split">
 <section>
-<h2>Service Frequency</h2>
+<h2>Train Frequency</h2>
 <p><select id="station" aria-label="Station"></select> <select id="direction" aria-label="Direction"></select></p>
 <table id="periods"></table>
-<h3>Minutes Between Trains by Hour</h3>
+<h3>Minutes Between Trains, by Hour</h3>
 <p class="key"><i></i>Actual<i class="two"></i>Scheduled<span id="scale"></span></p>
 <div class="chart" id="chart"></div><div class="axis" id="axis"></div>
 <p class="readout" id="readout"></p>
-<details><summary>Hourly figures</summary><div class="scroll"><table id="hours"></table></div></details>
+<details><summary>Show as a table</summary><div class="scroll"><table id="hours"></table></div></details>
 </section>
-<section><h2>Extra Wait by Station</h2><p class="sub">Minutes, in line order. Grey: scheduled for only part of the day, so not comparable.</p><div class="scroll tall"><table id="stations"></table></div></section>
+<section><h2>Extra Wait by Station</h2><p class="sub">Minutes longer than scheduled. Grey bars mark stations the N serves only part of the day; do not compare them with the rest.</p><div class="scroll tall"><table id="stations"></table></div></section>
 </div>
 
 <div data-panel="time">
-<section><h2>Extra Wait by Day and Time</h2><p class="sub">All days, in minutes. Stronger color is a longer wait.</p><table class="heat" id="heat"></table></section>
-<section><h2>Long Gaps and Bunching</h2><p class="sub">Long gap: more than double the scheduled spacing. Bunched: under a quarter of it.</p><table id="gaps"></table></section>
+<section><h2>Extra Wait by Time of Day</h2><p class="sub">Minutes longer than scheduled. Brighter cells are worse.</p><table class="heat" id="heat"></table></section>
+<section>
+<h2>Spacing Between Trains</h2>
+<p class="sub">How evenly trains arrived. Each row adds up to 100%.</p>
+<p class="key legend"><i class="even"></i>Normal spacing<i class="long"></i>Long gap<i class="close"></i>Bunched</p>
+<table id="gaps"></table>
+<p class="sub">If trains are scheduled every 8 minutes: a long gap means more than 16 minutes passed between two trains. Bunched means the next train came less than 2 minutes after the last one.</p>
+</section>
 </div>
 
 <div data-panel="runs">
-<section><h2>Slowest Segments</h2><p class="sub">The ten stop to stop runs furthest over schedule (minutes:seconds).</p><table id="runs"></table></section>
+<section><h2>Where Trains Lose the Most Time</h2><p class="sub">The ten stretches between stops where trains ran furthest over the scheduled time. Times are minutes:seconds.</p><table id="runs"></table></section>
 </div>
 
 <div data-panel="predictions">
@@ -108,7 +115,7 @@ footer{color:var(--ink2);font-size:13px;margin-top:18px}
 <h3>Average Wait</h3><p>For a rider who arrives without checking the time. Long gaps count for more, because more riders are caught in them: the sum of each gap squared, divided by twice the sum of the gaps. Worked out per station and time of day, then averaged by number of trains. Stations and times with fewer than 10 gaps are left out.</p>
 <h3>Extra Wait</h3><p>Average wait minus the wait the schedule would have given.</p>
 <h3>Scheduled Trips Run</h3><p>Scheduled trips seen in the data, including ones that appear to have run under a different trip number. <span id="strict"></span></p>
-<h3>Long Gaps</h3><p>The time between two trains was more than double the scheduled gap.</p>
+<h3>Long Gaps and Bunching</h3><p>A long gap is more than twice the scheduled time between trains. Bunched is less than a quarter of it.</p>
 <h3>Exclusions</h3><p>The last stop in each direction is left out of waiting times, because nobody boards there and arrivals are often not recorded.</p>
 </section>
 </div>
@@ -132,12 +139,14 @@ const LABELS = {weekday: "Weekdays", saturday: "Saturday", sunday: "Sunday"};
 const PERIODS = {overnight: [0, 6], morning: [6, 10], midday: [10, 15], afternoon: [15, 20], evening: [20, 24]};
 const period = name => `${name[0].toUpperCase() + name.slice(1)} <span class="key">${clock(PERIODS[name][0])} to ${clock(PERIODS[name][1])}</span>`;
 let current;
+const stacked = parts => `<div class="split100">` + parts.map(([cls, v]) =>
+  `<div class="${cls}" style="width:${v}%" title="${num(v, 0)}%">${v < 6 ? "" : num(v, 0) + "%"}</div>`).join("") + "</div>";
 
 $("title").textContent = `${D.route} Train Reliability`;
 $("range").textContent = `${day(D.dates[0])} to ${day(D.dates.at(-1))}, actual service against the MTA schedule`;
 
 const dmax = top_(D.daily.map(r => r.excess));
-table("daily", ["Day", "Extra Wait", "Trips Run"],
+table("daily", ["Day", "Extra Wait", "Scheduled Trips Run"],
   D.daily.map(r => [day(r.service_date), bar(r.excess, dmax, "", 420, 1, " min"), num(r.pct, 0) + "%"]));
 
 const cell = Object.fromEntries(D.heat.map(r => [r.service_date + r.time_bucket, r.excess]));
@@ -165,21 +174,21 @@ function frequency() {
   }));
   const max = top_(rows.flatMap(r => [r.mean_actual, r.mean_scheduled]));
   const hours = [...Array(24).keys()];
-  $("scale").textContent = ` · Scale: 0 to ${num(max, 0)} min`;
+  $("scale").textContent = ` · Tallest bar: ${num(max, 0)} min`;
   const describe = h => {
     const r = by[h];
     if (!r || r.mean_actual == null) return `${clock(h)}: no data`;
     return `${clock(h)}: a train every ${num(r.mean_actual)} min` +
       (r.mean_scheduled == null ? "" : `, scheduled every ${num(r.mean_scheduled)} min`) +
-      (r.p90_actual == null ? "" : `. 9 in 10 gaps were under ${num(r.p90_actual, 0)} min`);
+      (r.p90_actual == null ? "" : `. 9 times in 10, under ${num(r.p90_actual, 0)} min`);
   };
   $("chart").innerHTML = hours.map(h => `<div class="col" data-h="${h}" title="${describe(h)}">` +
     ["mean_actual", "mean_scheduled"].map(k => `<div style="height:${(by[h]?.[k] || 0) / max * 100}%"></div>`).join("") + "</div>").join("");
   $("axis").innerHTML = hours.map(h => `<span>${h % 3 ? "" : clock(h)}</span>`).join("");
-  $("readout").textContent = "Select an hour for details.";
+  $("readout").textContent = "Hover over a bar to see the hour.";
   document.querySelectorAll(".col").forEach(c => c.onmouseenter = c.onclick = () => $("readout").textContent = describe(+c.dataset.h));
   const single = parent !== "all";
-  table("hours", ["Hour", "Actual (min)", "Scheduled (min)", ...(single ? ["90th Percentile", "Gaps Measured"] : [])],
+  table("hours", ["Hour", "Actual (min)", "Scheduled (min)", ...(single ? ["9 in 10 Under (min)", "Trains Counted"] : [])],
     rows.map(r => [clock(r.hour_local), num(r.mean_actual), num(r.mean_scheduled), ...(single ? [num(r.p90_actual), r.n_actual ?? 0] : [])]));
 }
 
@@ -189,25 +198,25 @@ function show(kind) {
   document.querySelectorAll("#kinds button").forEach(b => b.setAttribute("aria-pressed", b.dataset.kind === kind));
   const often = h.big_gap_pct > 0 ? `1 in ${Math.round(100 / h.big_gap_pct)}` : "None";
   $("tiles").innerHTML = [
-    [`${num(h.actual)} min`, "Average Wait", `Scheduled ${num(h.scheduled)} min. Extra wait ${num(h.excess)} min.`],
-    [`${num(h.delivered_pct, 0)}%`, "Scheduled Trips Run", `${num(100 - h.delivered_pct, 0)}% were not seen running.`],
-    [often, "Long Gaps", "Trains more than double the scheduled time apart."],
+    [`${num(h.actual)} min`, "Average Wait", `${num(h.excess)} min longer than the ${num(h.scheduled)} min scheduled.`],
+    [`${num(h.delivered_pct, 0)}%`, "Scheduled Trips Run", `${num(100 - h.delivered_pct, 0)}% of scheduled trips did not appear.`],
+    [often, "Long Gaps", "Waits between trains that were over twice as long as scheduled."],
   ].map(([v, t, l]) => `<div class="tile"><b>${v}</b><strong>${t}</strong><span>${l}</span></div>`).join("");
   $("strict").textContent = `Counting only exact trip numbers, ${num(h.strict_pct)}% ran.`;
   frequency();
   const keys = Object.keys(D.directions);
   const smax = top_(k.stations.flatMap(r => keys.map(d => r[d])));
   table("stations", ["Station", ...Object.values(D.directions)], k.stations.map(r => [esc(r.name), ...keys.map(d => bar(r[d], smax, r.partial.includes(d) ? "part" : "", 70))]));
-  const gmax = top_(k.gaps.flatMap(r => [r.big_gap_pct, r.bunched_pct]));
   const by = Object.fromEntries(k.gaps.map(r => [r.time_bucket, r]));
-  table("gaps", ["Time of Day", "Long Gaps", "Bunched Trains"],
-    D.buckets.filter(b => by[b]).map(b => [period(b), bar(by[b].big_gap_pct, gmax, "", 180, 0, "%"), bar(by[b].bunched_pct, gmax, "two", 180, 0, "%")]));
-  table("runs", ["Segment", "Direction", "Scheduled", "Actual (Median)", "Over"],
+  table("gaps", ["Time of Day", "Result", "Long Gap", "Bunched"], D.buckets.filter(b => by[b]).map(b => {
+    const r = by[b];
+    return [period(b), stacked([["even", 100 - r.big_gap_pct - r.bunched_pct], ["long", r.big_gap_pct], ["close", r.bunched_pct]]),
+      `${num(r.big_gap_pct, 0)}%`, `${num(r.bunched_pct, 0)}%`];
+  }));
+  table("runs", ["Between", "Direction", "Scheduled", "Typical", "Extra Time"],
     k.runs.map(r => [`${esc(r.from)} to ${esc(r.to)}`, esc(r.direction), duration(r.scheduled), duration(r.actual), duration(r.excess)]));
-  const split = r => `<div class="split100">` + [["close", r.within], ["near", r.within_two - r.within], ["far", 100 - r.within_two]]
-    .map(([cls, v]) => `<div class="${cls}" style="width:${v}%" title="${num(v, 0)}%">${v < 6 ? "" : num(v, 0) + "%"}</div>`).join("") + "</div>";
-  table("accuracy", ["Prediction Made", "Result"],
-    k.accuracy.map(r => [`${r.horizon_min} min before arrival`, split(r)]));
+  table("accuracy", ["When Predicted", "Result"],
+    k.accuracy.map(r => [`${r.horizon_min} min before arrival`, stacked([["close", r.within], ["near", r.within_two - r.within], ["far", 100 - r.within_two]])]));
   const five = k.accuracy.find(r => r.horizon_min === 5);
   $("example").textContent = five ? `Example: 5 minutes before a train arrived, the predicted time was within 1 minute of the real one ${num(five.within, 0)}% of the time.` : "";
 }
