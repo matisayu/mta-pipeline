@@ -15,3 +15,7 @@ silver
 proto
 spark_jobs
 dashboard
+dist
+build
+resources
+databricks.yml

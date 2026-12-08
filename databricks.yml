@@ -1,0 +1,25 @@
+bundle:
+  name: mta_pipeline
+
+include:
+  - resources/*.yml
+
+artifacts:
+  wheel:
+    type: whl
+    build: python3 -m pip wheel . --no-deps -w dist
+
+variables:
+  lake_account:
+    description: storage account of the data lake
+  alert_email:
+    description: where job failures are sent
+  node_type:
+    default: Standard_D4ds_v5
+
+targets:
+  prod:
+    default: true
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}

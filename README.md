@@ -59,10 +59,11 @@ A second timer Function checks both schedule files every hour and saves a versio
 | `gold/` | Time buckets, headways, expected wait, schedule adherence, service delivered, gaps and bunching, run times and capture quality |
 | `proto/` | The MTA extension proto and the script that regenerates its Python module |
 | `dashboard/` | Draft of the dashboard as one HTML file: `python -m dashboard.preview data/week/silver data/week/gold data/preview/dashboard.html` |
-| `spark_jobs/` | Silver and gold on Spark, checked against the pandas version (runs locally) |
+| `spark_jobs/` | Silver and gold on Spark and the job tasks, checked against pandas: `python -m spark_jobs.run_local data/week 2026-11-27 2026-12-08` |
+| `databricks.yml`, `resources/` | Databricks job definition (not yet run on a cluster) |
 | `infra/data/` | Terraform for the data lake (storage account, medallion containers, delete lock) |
 | `infra/collector/` | Terraform for the Function, logs, identity role and alert |
-| `infra/databricks/` | Terraform for the Databricks workspace and its lake access (not yet applied) |
+| `infra/databricks/` | Terraform for the Databricks workspace and its lake access |
 | `infra/bootstrap.sh` | One-time creation of the Terraform remote state storage |
 | `tests/` | Unit tests |
 | `.github/workflows/ci.yml` | Lint, tests, and Terraform format and validate for both roots |
