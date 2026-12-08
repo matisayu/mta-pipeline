@@ -32,6 +32,11 @@ th{color:var(--ink2);font-weight:500;font-size:13px}
 .bar{display:inline-block;height:10px;border-radius:0 4px 4px 0;background:var(--s1);margin-right:6px}
 .bar.two{background:var(--s2)}.bar.part{background:var(--ink2);opacity:.5}
 .key{color:var(--ink2);font-size:12px}.key i{display:inline-block;width:10px;height:10px;margin:0 5px 0 0;background:var(--s1)}.key i.two{background:var(--s2);margin-left:14px}
+.legend i,.legend i+i{margin:0 5px 0 0}.legend i~i{margin-left:14px}
+.close{background:var(--s1)!important}.near{background:color-mix(in srgb,var(--s1) 45%,var(--card))!important}.far{background:var(--grid)!important}
+.split100{display:flex;gap:2px;height:24px}.split100 div{display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:3px;font-size:12px}
+.split100 .close{color:#fff}
+#accuracy td:first-child{white-space:nowrap;width:1%}
 .chart{display:flex;align-items:flex-end;gap:3px;height:150px;margin-top:10px;border-bottom:1px solid var(--grid)}
 .col{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:2px;height:100%}
 .col div{width:45%;max-width:12px;background:var(--s1);border-radius:3px 3px 0 0}.col div+div{background:var(--s2)}
@@ -87,7 +92,14 @@ footer{color:var(--ink2);font-size:13px;margin-top:18px}
 </div>
 
 <div data-panel="predictions">
-<section><h2>Arrival Prediction Accuracy</h2><p class="sub">Arrival times in the MTA's public data feed, compared with when the train was reported at the station.</p><table id="accuracy"></table></section>
+<section>
+<h2>Accuracy of the MTA's Arrival Predictions</h2>
+<p class="sub">How far the predicted arrival time was from the actual one. Each row adds up to 100%.</p>
+<p class="key legend"><i class="close"></i>Off by 1 minute or less<i class="near"></i>Off by 1 to 2 minutes<i class="far"></i>Off by more than 2 minutes</p>
+<table id="accuracy"></table>
+<p id="example"></p>
+<p class="sub">Source: the MTA's public data feed. Platform countdown clocks were not measured.</p>
+</section>
 </div>
 
 <div data-panel="method">
@@ -192,8 +204,12 @@ function show(kind) {
     D.buckets.filter(b => by[b]).map(b => [period(b), bar(by[b].big_gap_pct, gmax, "", 180, 0, "%"), bar(by[b].bunched_pct, gmax, "two", 180, 0, "%")]));
   table("runs", ["Segment", "Direction", "Scheduled", "Actual (Median)", "Over"],
     k.runs.map(r => [`${esc(r.from)} to ${esc(r.to)}`, esc(r.direction), duration(r.scheduled), duration(r.actual), duration(r.excess)]));
-  table("accuracy", ["Made Before Arrival", "Within 1 Minute", "Median Error"],
-    k.accuracy.map(r => [`${r.horizon_min} min`, bar(r.within, 100, "", 220, 0, "%"), `${num(r.typical, 0)} seconds`]));
+  const split = r => `<div class="split100">` + [["close", r.within], ["near", r.within_two - r.within], ["far", 100 - r.within_two]]
+    .map(([cls, v]) => `<div class="${cls}" style="width:${v}%" title="${num(v, 0)}%">${v < 6 ? "" : num(v, 0) + "%"}</div>`).join("") + "</div>";
+  table("accuracy", ["Prediction Made", "Result"],
+    k.accuracy.map(r => [`${r.horizon_min} min before arrival`, split(r)]));
+  const five = k.accuracy.find(r => r.horizon_min === 5);
+  $("example").textContent = five ? `Example: 5 minutes before a train arrived, the predicted time was within 1 minute of the real one ${num(five.within, 0)}% of the time.` : "";
 }
 
 const stations = Object.values(D.kinds)[0].stations;
