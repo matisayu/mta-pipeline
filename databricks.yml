@@ -15,7 +15,7 @@ variables:
   alert_email:
     description: where job failures are sent
   node_type:
-    default: Standard_D4ds_v5
+    default: Standard_D4d_v4
 
 targets:
   prod:
