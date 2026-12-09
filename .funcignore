@@ -19,3 +19,6 @@ dist
 build
 resources
 databricks.yml
+.venv-airflow
+orchestration
+validation

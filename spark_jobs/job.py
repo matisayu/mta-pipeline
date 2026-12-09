@@ -10,7 +10,7 @@ from pyspark.sql import functions as F
 
 from silver import checks, schedule
 from silver.runs import PREDICTION_KEY, VEHICLE_KEY
-from spark_jobs import arrivals, gold
+from spark_jobs import arrivals, gold, monitor
 from spark_jobs import checks as spark_checks
 from spark_jobs.decode import decode_files
 from spark_jobs.runs import accepted_rows, prediction_runs, snapshot_status, vehicle_runs
@@ -234,7 +234,16 @@ def gold_checks(store, dates: tuple, route: str = "N") -> None:
     )
 
 
-def run_task(spark, store, task: str, lake: str, dates: tuple, checkpoint=None) -> None:
+def check_health(spark, store, dates: tuple, now) -> None:
+    results = monitor.health(store, dates, now)
+    checked = datetime.now(UTC).isoformat() if now is None else now.isoformat()
+    rows = [(checked, r["check"], r["status"], r["detail"]) for r in results]
+    schema = "checked_at string, check string, status string, detail string"
+    store.write("gold_pipeline_health", spark.createDataFrame(rows, schema))
+    fail_on(results)
+
+
+def run_task(spark, store, task: str, lake: str, dates: tuple, checkpoint=None, now=None) -> None:
     if task == "ingest":
         ingest(spark, store, lake, checkpoint)
     elif task == "runs":
@@ -247,6 +256,8 @@ def run_task(spark, store, task: str, lake: str, dates: tuple, checkpoint=None) 
         silver_checks(spark, store, dates)
     elif task == "gold_checks":
         gold_checks(store, dates)
+    elif task == "monitor":
+        check_health(spark, store, dates, now)
     elif task in gold.TABLES:
         gold_table(spark, store, task, dates)
     else:
@@ -287,7 +298,7 @@ def main() -> None:
     first, last = default_dates(datetime.now(UTC))
     dates = (args.start or first, args.end or last)
     store = LocalStore(spark, args.local) if args.local else UnityStore(spark, args.catalog)
-    run_task(spark, store, args.task, args.lake, dates, args.checkpoint)
+    run_task(spark, store, args.task, args.lake, dates, args.checkpoint, datetime.now(UTC))
 
 
 if __name__ == "__main__":

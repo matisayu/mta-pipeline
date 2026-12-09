@@ -12,13 +12,22 @@ from spark_jobs import gold, job
 from spark_jobs.compare_gold import differences
 from spark_jobs.store import LocalStore
 
-TASKS = ["ingest", "runs", "schedule", "arrivals", "silver_checks", *gold.TABLES, "gold_checks"]
+TASKS = [
+    "ingest",
+    "runs",
+    "schedule",
+    "arrivals",
+    "silver_checks",
+    *gold.TABLES,
+    "gold_checks",
+    "monitor",
+]
 
 
 def run_all(spark, store, lake: Path, dates: tuple) -> None:
     for task in TASKS:
         print(f"== {task}", flush=True)
-        job.run_task(spark, store, task, str(lake), dates)
+        job.run_task(spark, store, task, str(lake), dates, now=None)
         spark.catalog.clearCache()
 
 
