@@ -17,7 +17,7 @@ from spark_jobs.runs import accepted_rows, prediction_runs, snapshot_status, veh
 from spark_jobs.store import LocalStore, UnityStore
 
 FEED = "feed=nyct-gtfs-nqrw"
-SCHEDULES = "static_gtfs/source=supplemented"
+SCHEDULES = "static_gtfs/source=subway-supplemented"
 CHECK_SCHEMA = "check string, status string, detail string"
 
 

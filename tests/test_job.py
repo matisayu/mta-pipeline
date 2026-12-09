@@ -4,8 +4,9 @@ import pytest
 
 pytest.importorskip("pyspark")
 
+from silver import fetch  # noqa: E402
 from spark_jobs import bundle, gold  # noqa: E402
-from spark_jobs.job import default_dates, padded  # noqa: E402
+from spark_jobs.job import SCHEDULES, default_dates, padded  # noqa: E402
 from spark_jobs.store import UnityStore, date_column  # noqa: E402
 
 
@@ -20,6 +21,10 @@ def test_every_table_is_a_task_that_runs_after_its_inputs():
     assert all(order.index(other) < order.index(name) for name in graph for other in graph[name])
     assert graph["gold_headways"] == ["fact_headway"]
     assert graph["gold_capture_quality"] == ["fact_headway", "fact_trip_service"]
+
+
+def test_schedule_folder_is_where_the_collector_writes():
+    assert f"{SCHEDULES}/" == fetch.SCHEDULE_PREFIX
 
 
 def test_default_dates_are_the_last_two_finished_days():
