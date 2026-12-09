@@ -14,3 +14,5 @@ infra/backend.hcl
 /build/
 *.egg-info/
 .databricks/
+orchestration/.home/
+.venv-airflow/

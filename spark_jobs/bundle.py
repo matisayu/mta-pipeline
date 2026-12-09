@@ -28,6 +28,7 @@ def task_graph() -> dict:
     for name in gold.TABLES:
         graph[name] = sorted(persisted_inputs(name)) or ["silver_checks"]
     graph["gold_checks"] = sorted(gold.TABLES)
+    graph["monitor"] = ["gold_checks"]
     return graph
 
 

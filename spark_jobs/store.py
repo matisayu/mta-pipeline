@@ -5,6 +5,8 @@ from pathlib import Path
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
+from spark_jobs.catalog import DESCRIPTIONS
+
 DATE_COLUMNS = {
     "stg_snapshots": "fetch_date",
     "silver_snapshots": "snapshot_date",
@@ -17,7 +19,7 @@ DATE_COLUMNS = {
 
 
 def date_column(name: str) -> str | None:
-    if name == "gold_capture_quality":
+    if name in ("gold_capture_quality", "gold_pipeline_health"):
         return None
     if name.startswith(("fact_", "gold_")):
         return "service_date"
@@ -64,3 +66,6 @@ class UnityStore:
             first, last = dates
             writer = writer.option("replaceWhere", f"{column} BETWEEN '{first}' AND '{last}'")
         writer.saveAsTable(target)
+        comment = DESCRIPTIONS.get(name)
+        if comment:
+            self.spark.sql(f"COMMENT ON TABLE {target} IS '{comment}'")
