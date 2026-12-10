@@ -1,6 +1,7 @@
 import os
 import shutil
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -9,6 +10,7 @@ import pytest
 pytest.importorskip("pyspark")
 
 from pyspark.sql import SparkSession  # noqa: E402
+from pyspark.sql import functions as F  # noqa: E402
 
 from silver.schedule import (  # noqa: E402
     attach_schedule,
@@ -16,6 +18,7 @@ from silver.schedule import (  # noqa: E402
     schedule_stop_times,
     service_day_start,
 )
+from spark_jobs import monitor  # noqa: E402
 from spark_jobs.arrivals import attach_schedule as spark_attach  # noqa: E402
 from spark_jobs.compare import compare, same_values  # noqa: E402
 from tests.helpers import make_stop_feed  # noqa: E402
@@ -94,3 +97,27 @@ def test_spark_schedule_match_agrees_with_pandas(spark, tmp_path):
     actual = actual[expected.columns].sort_values(keys, ignore_index=True)
     assert list(actual["match_kind"]) == list(expected["match_kind"])
     assert all(same_values(expected[c], actual[c]) for c in expected.columns)
+
+
+def test_freshness_looks_past_the_processed_window(spark):
+    rows = [
+        ("2026-12-08", datetime(2026, 12, 8, 23, 59)),
+        ("2026-12-09", datetime(2026, 12, 9, 13, 0)),
+    ]
+    staged = spark.createDataFrame(rows, "fetch_date string, fetched_at timestamp")
+    day_column = {
+        "silver_actual_arrivals": "start_date",
+        "silver_schedule_stop_times": "service_date",
+        "fact_headway": "service_date",
+    }
+
+    class Store:
+        def read(self, name, dates=None):
+            if name == "stg_snapshots":
+                return (
+                    staged if dates is None else staged.filter(F.col("fetch_date").between(*dates))
+                )
+            return spark.createDataFrame([], f"{day_column[name]} string")
+
+    results = monitor.health(Store(), ("2026-12-07", "2026-12-08"), datetime(2026, 12, 9, 13, 5))
+    assert next(r for r in results if r["check"] == "snapshots_fresh")["status"] == "pass"
