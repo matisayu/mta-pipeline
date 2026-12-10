@@ -65,7 +65,7 @@ def health(store, dates: tuple, now: datetime | None) -> list:
     staged = store.read("stg_snapshots", dates)
     age = None
     if now is not None:
-        newest = staged.agg(F.max("fetched_at")).first()[0]
+        newest = store.read("stg_snapshots").agg(F.max("fetched_at")).first()[0]
         age = (now.replace(tzinfo=None) - newest).total_seconds() if newest else float("inf")
     return evaluate(
         counts(staged, "fetch_date"),
