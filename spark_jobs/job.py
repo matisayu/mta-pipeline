@@ -175,18 +175,26 @@ def fail_on(results: list) -> None:
         raise SystemExit(f"checks failed: {', '.join(failed)}")
 
 
+def header_bounds(store, dates: tuple) -> tuple:
+    """First and last snapshot silver read for these dates, padding included."""
+    stats = (
+        store.read("stg_snapshots", padded(dates))
+        .agg(F.min("header_ts"), F.max("header_ts"))
+        .first()
+    )
+    return int(stats[0]), int(stats[1])
+
+
 def silver_checks(spark, store, dates: tuple) -> None:
     rows = store.read("silver_snapshots", dates).collect()
     snapshots = pd.DataFrame([r.asDict() for r in rows])
     for column in ["header_ts", "gap_before_s", "shared_id_rows"]:
         snapshots[column] = snapshots[column].astype("Int64")
-    ok = snapshots[snapshots["status"] == "ok"]
     results = checks.snapshot_checks(snapshots)
     results += [r.asDict() for r in store.read("silver_run_checks").collect()]
     results += spark_checks.arrival_checks(
         store.read("silver_actual_arrivals", dates),
-        int(ok["header_ts"].min()),
-        int(ok["header_ts"].max()),
+        *header_bounds(store, dates),
     )
     store.write("silver_quality_report", spark.createDataFrame(results, CHECK_SCHEMA))
     fail_on(results)

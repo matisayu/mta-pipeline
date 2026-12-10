@@ -1,6 +1,6 @@
 """Pipeline health checks on the data itself: freshness, volume, coverage."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 import pandas as pd
 from pyspark.sql import functions as F
@@ -14,8 +14,23 @@ FAIL_VOLUME = 0.5
 ARRIVALS_BAND = (0.7, 1.3)
 
 
-def evaluate(snapshots: dict, arrivals: dict, schedule_days: set, fact_days: set, age_s) -> list:
+def day_type(day: str) -> str:
+    return ("weekday", "weekday", "weekday", "weekday", "weekday", "saturday", "sunday")[
+        date.fromisoformat(day).weekday()
+    ]
+
+
+def typical_arrivals(day: str, history: dict) -> float:
+    """Median arrivals of other days of the same type, 0 when there is no baseline."""
+    peers = [n for d, n in history.items() if d != day and day_type(d) == day_type(day)]
+    return float(pd.Series(peers).median()) if len(peers) >= 2 else 0.0
+
+
+def evaluate(
+    snapshots: dict, arrivals: dict, schedule_days: set, fact_days: set, age_s, history=None
+) -> list:
     """Inputs are counts by date; age_s is the age of the newest snapshot, if known."""
+    history = {**(history or {}), **arrivals}
     results = []
     if age_s is not None:
         results.append(
@@ -35,14 +50,14 @@ def evaluate(snapshots: dict, arrivals: dict, schedule_days: set, fact_days: set
                 "detail": f"{count} ({share:.0%})",
             }
         )
-    typical = pd.Series(arrivals).median() if arrivals else 0
     for day, count in sorted(arrivals.items()):
+        typical = typical_arrivals(day, history)
         inside = typical == 0 or ARRIVALS_BAND[0] <= count / typical <= ARRIVALS_BAND[1]
         results.append(
             checks.result(
                 f"arrivals_per_day {day}",
                 inside,
-                f"{count} against a typical {typical:.0f}",
+                f"{count} against a typical {typical:.0f} for a {day_type(day)}",
                 "warn",
             )
         )
@@ -73,4 +88,5 @@ def health(store, dates: tuple, now: datetime | None) -> list:
         set(counts(store.read("silver_schedule_stop_times", dates), "service_date")),
         set(counts(store.read("fact_headway", dates), "service_date")),
         age,
+        counts(store.read("silver_actual_arrivals"), "start_date"),
     )
