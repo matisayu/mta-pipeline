@@ -13,6 +13,7 @@ def test_health_flags_stale_thin_and_missing_data():
         schedule_days={"2026-12-05", "2026-12-06"},
         fact_days={"2026-12-05", "2026-12-06", "2026-12-07"},
         age_s=3 * 3600,
+        history={"2026-12-01": 34000, "2026-12-02": 33000, "2026-12-03": 34500},
     )
     assert status(results, "snapshots_fresh") == "fail"
     assert status(results, "snapshots_per_day 2026-12-05") == "pass"
@@ -23,8 +24,20 @@ def test_health_flags_stale_thin_and_missing_data():
     assert status(results, "gold_not_empty 2026-12-07") == "pass"
 
 
+def test_arrivals_are_compared_with_days_of_the_same_type():
+    history = {"2026-12-05": 24000, "2026-12-06": 23000, "2026-12-07": 34000, "2026-12-08": 33500}
+    history |= {"2026-12-09": 34500, "2026-12-12": 24500}
+    weekend = {"2026-12-12": 24500}
+    weekday = {"2026-12-09": 34500}
+    for day in (weekend, weekday):
+        results = monitor.evaluate({}, day, set(), set(), None, history)
+        assert status(results, f"arrivals_per_day {next(iter(day))}") == "pass"
+
+
 def test_freshness_is_skipped_without_a_clock():
-    results = monitor.evaluate({"d": 2880}, {"d": 1}, {"d"}, {"d"}, None)
+    results = monitor.evaluate(
+        {"2026-12-07": 2880}, {"2026-12-07": 1}, {"2026-12-07"}, {"2026-12-07"}, None
+    )
     assert all(r["check"] != "snapshots_fresh" for r in results)
 
 
