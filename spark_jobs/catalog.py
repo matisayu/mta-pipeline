@@ -26,6 +26,7 @@ DESCRIPTIONS = {
     "gold_prediction_accuracy": "Prediction error summary by distance before arrival.",
     "gold_capture_quality": "Coverage and exclusions behind the gold tables.",
     "gold_station": "Platforms on the line with station name, place along the line and direction.",
+    "gold_service_date": "Service dates with weekday, day type and service change flag.",
     "gold_time_bucket": "Time of day groups in order, with their hours.",
     "gold_day_type": "Day types in order, with display names.",
     "gold_pipeline_health": "Freshness, volume and coverage checks on the latest run.",

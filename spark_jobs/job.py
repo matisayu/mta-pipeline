@@ -150,6 +150,7 @@ def load_schedule(spark, store, lake: str, dates: tuple, route: str = "N") -> No
     save("silver_schedule_stop_times", stop_times, window)
     info = pd.DataFrame([schedule.service_day_info(t, d) for d, t in tables.items()])
     save("dim_service_date", info, window)
+    save("gold_service_date", dimensions.service_date(info), window)
     save("dim_stops", schedule.dim_stops(latest))
     save("dim_station_order", order)
     save("gold_station", dimensions.station(schedule.dim_stops(latest), order, route))

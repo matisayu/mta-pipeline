@@ -36,3 +36,11 @@ def test_stations_sharing_a_name_get_a_label_that_tells_them_apart():
 def test_time_of_day_and_day_type_are_in_display_order():
     assert list(dimensions.time_bucket()["time_bucket"])[0] == "overnight"
     assert list(dimensions.day_type()["label"]) == ["Weekday", "Saturday", "Sunday"]
+
+
+def test_service_date_adds_the_weekday():
+    info = pd.DataFrame(
+        {"service_date": ["2026-12-04"], "day_type": ["weekday"], "is_service_change": [True]}
+    )
+    row = dimensions.service_date(info).iloc[0]
+    assert (row["weekday"], row["weekday_number"]) == ("Friday", 5)

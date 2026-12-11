@@ -47,3 +47,17 @@ def day_type() -> pd.DataFrame:
     return pd.DataFrame(
         {"day_type": DAY_TYPES, "sort_order": range(len(DAY_TYPES)), "label": labels}
     )
+
+
+def service_date(info: pd.DataFrame) -> pd.DataFrame:
+    """One row per service date, with its weekday so reports can sort and group."""
+    days = pd.to_datetime(info["service_date"])
+    return pd.DataFrame(
+        {
+            "service_date": info["service_date"],
+            "weekday": days.dt.day_name(),
+            "weekday_number": days.dt.weekday + 1,
+            "day_type": info["day_type"],
+            "is_service_change": info["is_service_change"].astype(bool),
+        }
+    )
