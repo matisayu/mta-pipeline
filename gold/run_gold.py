@@ -6,9 +6,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from gold import adherence, gaps_bunching, predictions, runtimes, service
+from gold import adherence, dimensions, gaps_bunching, predictions, runtimes, service
 from gold.headways import GROUP, actual_pairs, capture_gaps, compare, scheduled_pairs
 from gold.quality import capture_quality
+from silver.schedule import station_order
 
 HEADWAY_COLUMNS = [
     "n_actual",
@@ -121,6 +122,13 @@ def build(silver_dir: Path, out_dir: Path, route: str = "N") -> dict:
     errors = predictions.error_facts(arrivals, runs, route, gaps, window, service_dates)
     write_table(errors, out_dir, "fact_prediction_error")
     write_table(predictions.summarize(errors), out_dir, "gold_prediction_accuracy")
+
+    order = pd.DataFrame({"parent_station": station_order(schedule, route)})
+    order["position"] = range(len(order))
+    stops = pd.read_parquet(silver_dir / "dim_stops")
+    write_table(dimensions.station(stops, order, route), out_dir, "gold_station")
+    write_table(dimensions.time_bucket(), out_dir, "gold_time_bucket")
+    write_table(dimensions.day_type(), out_dir, "gold_day_type")
 
     report = pd.read_parquet(silver_dir / "silver_quality_report")
     quality = capture_quality(snapshots, report, arrivals, pairs, trips)

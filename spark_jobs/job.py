@@ -8,6 +8,7 @@ import pandas as pd
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
+from gold import dimensions
 from silver import checks, schedule
 from silver.runs import PREDICTION_KEY, VEHICLE_KEY
 from spark_jobs import arrivals, gold, monitor
@@ -151,6 +152,9 @@ def load_schedule(spark, store, lake: str, dates: tuple, route: str = "N") -> No
     save("dim_service_date", info, window)
     save("dim_stops", schedule.dim_stops(latest))
     save("dim_station_order", order)
+    save("gold_station", dimensions.station(schedule.dim_stops(latest), order, route))
+    save("gold_time_bucket", dimensions.time_bucket())
+    save("gold_day_type", dimensions.day_type())
 
 
 def spark_schema(frame: pd.DataFrame) -> str:

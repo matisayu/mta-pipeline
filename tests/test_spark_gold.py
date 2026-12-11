@@ -98,6 +98,15 @@ def write_silver(directory):
         "silver_snapshots": snapshots,
         "silver_stop_predictions": prediction_rows(tables_arrivals),
         "silver_quality_report": pd.DataFrame({"check": ["a"], "status": ["warn"]}),
+        "dim_stops": pd.DataFrame(
+            {
+                "stop_id": ["R01", *STOPS],
+                "stop_name": "Station",
+                "stop_lat": 40.0,
+                "stop_lon": -73.0,
+                "parent_station": ["", "R01", "R03", "R04"],
+            }
+        ),
         "dim_service_date": pd.DataFrame(
             [{"service_date": DAY, "day_type": "weekday", "is_service_change": False}]
         ),

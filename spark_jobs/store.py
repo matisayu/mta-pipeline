@@ -18,8 +18,17 @@ DATE_COLUMNS = {
 }
 
 
+NO_DATE = (
+    "gold_capture_quality",
+    "gold_pipeline_health",
+    "gold_station",
+    "gold_time_bucket",
+    "gold_day_type",
+)
+
+
 def date_column(name: str) -> str | None:
-    if name in ("gold_capture_quality", "gold_pipeline_health"):
+    if name in NO_DATE:
         return None
     if name.startswith(("fact_", "gold_")):
         return "service_date"
