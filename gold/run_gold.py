@@ -129,6 +129,7 @@ def build(silver_dir: Path, out_dir: Path, route: str = "N") -> dict:
     write_table(dimensions.station(stops, order, route), out_dir, "gold_station")
     write_table(dimensions.time_bucket(), out_dir, "gold_time_bucket")
     write_table(dimensions.day_type(), out_dir, "gold_day_type")
+    write_table(dimensions.service_date(service_dates), out_dir, "gold_service_date")
 
     report = pd.read_parquet(silver_dir / "silver_quality_report")
     quality = capture_quality(snapshots, report, arrivals, pairs, trips)
