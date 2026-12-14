@@ -1,0 +1,69 @@
+// Measures for the Power BI model over mta.gold. Same definitions as dashboard/data.py.
+// Wait measures weight each cell by trains seen and skip low sample cells.
+
+Excess Wait Min =
+DIVIDE (
+    SUMX (
+        FILTER ( wait_time, wait_time[low_sample] = FALSE () && NOT ISBLANK ( wait_time[excess_wait_s] ) ),
+        wait_time[excess_wait_s] * wait_time[n_actual]
+    ),
+    SUMX (
+        FILTER ( wait_time, wait_time[low_sample] = FALSE () && NOT ISBLANK ( wait_time[excess_wait_s] ) ),
+        wait_time[n_actual]
+    )
+) / 60
+
+Actual Wait Min =
+DIVIDE (
+    SUMX (
+        FILTER ( wait_time, wait_time[low_sample] = FALSE () && NOT ISBLANK ( wait_time[excess_wait_s] ) ),
+        wait_time[ewt_s_actual] * wait_time[n_actual]
+    ),
+    SUMX (
+        FILTER ( wait_time, wait_time[low_sample] = FALSE () && NOT ISBLANK ( wait_time[excess_wait_s] ) ),
+        wait_time[n_actual]
+    )
+) / 60
+
+Scheduled Wait Min =
+DIVIDE (
+    SUMX (
+        FILTER ( wait_time, wait_time[low_sample] = FALSE () && NOT ISBLANK ( wait_time[excess_wait_s] ) ),
+        wait_time[ewt_s_scheduled] * wait_time[n_actual]
+    ),
+    SUMX (
+        FILTER ( wait_time, wait_time[low_sample] = FALSE () && NOT ISBLANK ( wait_time[excess_wait_s] ) ),
+        wait_time[n_actual]
+    )
+) / 60
+
+Scheduled Trips = SUM ( service_delivered[delivered] ) + SUM ( service_delivered[likely_relabelled] ) + SUM ( service_delivered[missing] )
+
+Delivered Pct =
+DIVIDE ( SUM ( service_delivered[delivered] ) + SUM ( service_delivered[likely_relabelled] ), [Scheduled Trips] )
+
+Delivered Strict Pct = DIVIDE ( SUM ( service_delivered[delivered] ), [Scheduled Trips] )
+
+Big Gap Pct = DIVIDE ( SUM ( gaps_bunching[big_gaps] ), SUM ( gaps_bunching[n] ) )
+
+Bunched Pct = DIVIDE ( SUM ( gaps_bunching[bunched] ), SUM ( gaps_bunching[n] ) )
+
+Predicted Within 1 Min =
+DIVIDE (
+    SUMX (
+        FILTER ( prediction_accuracy, prediction_accuracy[low_sample] = FALSE () ),
+        prediction_accuracy[share_within_60s] * prediction_accuracy[n]
+    ),
+    SUMX ( FILTER ( prediction_accuracy, prediction_accuracy[low_sample] = FALSE () ), prediction_accuracy[n] )
+)
+
+Predicted Within 2 Min =
+DIVIDE (
+    SUMX (
+        FILTER ( prediction_accuracy, prediction_accuracy[low_sample] = FALSE () ),
+        prediction_accuracy[share_within_120s] * prediction_accuracy[n]
+    ),
+    SUMX ( FILTER ( prediction_accuracy, prediction_accuracy[low_sample] = FALSE () ), prediction_accuracy[n] )
+)
+
+Run Time Excess Sec = AVERAGE ( run_times[median_excess_s] )
