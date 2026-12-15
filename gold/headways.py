@@ -12,7 +12,6 @@ GROUP = ["service_date", "day_type", "is_service_change", "time_bucket", "route_
 
 
 def capture_gaps(snapshots: pd.DataFrame) -> pd.DataFrame:
-    """Intervals with no snapshots, between two consecutive accepted snapshots."""
     ok = snapshots[snapshots["status"] == "ok"]
     gaps = ok[ok["gap_before_s"] > GAP_S]
     return pd.DataFrame(
@@ -31,7 +30,6 @@ def end_of_line(schedule: pd.DataFrame, route: str) -> set:
 def exclusion_reasons(
     pairs: pd.DataFrame, gaps: pd.DataFrame, window: tuple, ends: set = frozenset()
 ) -> pd.Series:
-    """First reason a pair cannot be used, or an empty string."""
     reason = pd.Series("", index=pairs.index)
     reason[pairs["stop_id"].isin(ends)] = "end_of_line"
     for start, end in zip(gaps["start"], gaps["end"], strict=True):
@@ -87,7 +85,6 @@ def actual_pairs(
 def scheduled_pairs(
     schedule: pd.DataFrame, route: str, gaps, window, service_dates, ends: set = frozenset()
 ):
-    """Consecutive scheduled arrivals at each platform on each service date."""
     rows = schedule[schedule["route_id"] == route]
     rows = rows.sort_values(["service_date", "stop_id", "scheduled_arrival_ts"])
     previous = rows.groupby(["service_date", "stop_id"])["scheduled_arrival_ts"].shift()
@@ -113,7 +110,6 @@ def expected_wait(headways: pd.Series) -> float:
 
 
 def summarize(valid: pd.DataFrame) -> pd.DataFrame:
-    """Per group: count, mean, median, 90th percentile and expected wait of the headways."""
     grouped = valid.groupby(GROUP + ["direction"], dropna=False)["headway_s"]
     out = grouped.agg(
         n="count",
@@ -126,7 +122,6 @@ def summarize(valid: pd.DataFrame) -> pd.DataFrame:
 
 
 def compare(pairs: pd.DataFrame) -> pd.DataFrame:
-    """One row per platform, day and bucket with actual and scheduled side by side."""
     valid = pairs[pairs["reason"] == ""]
     actual = summarize(valid[valid["source"] == "actual"])
     scheduled = summarize(valid[valid["source"] == "scheduled"])

@@ -9,7 +9,6 @@ BUNCH_MULTIPLE = 0.25
 
 
 def flag_pairs(pairs: pd.DataFrame) -> pd.DataFrame:
-    """Valid actual headways with the scheduled mean for the same platform, day and bucket."""
     valid = pairs[pairs["reason"] == ""]
     keys = ["service_date", "stop_id", "time_bucket"]
     scheduled = valid[valid["source"] == "scheduled"]

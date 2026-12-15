@@ -26,7 +26,6 @@ def blob_path(feed: str, fetched_at: datetime, sha256: str) -> str:
 
 
 def to_metadata(properties: dict) -> dict[str, str]:
-    """Blob metadata must be str to str."""
     return {key: str(value) for key, value in properties.items()}
 
 

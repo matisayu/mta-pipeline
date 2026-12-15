@@ -56,7 +56,6 @@ def pair_relabelled(trips: pd.DataFrame, tolerance_s: int = RELABEL_TOLERANCE_S)
 
 
 def trip_service(arrivals, schedule, route, gaps, window, service_dates) -> pd.DataFrame:
-    """One row per scheduled trip and per live trip with no scheduled counterpart."""
     scheduled = scheduled_trips(schedule, route, gaps, window)
     seen = arrivals[arrivals["route_id"].eq(route) & arrivals["static_trip_id"].notna()]
     observed = seen.groupby(["service_date", "static_trip_id"]).size().rename("n_observed")

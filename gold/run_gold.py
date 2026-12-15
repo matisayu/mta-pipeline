@@ -49,7 +49,6 @@ def write_table(frame: pd.DataFrame, out_dir: Path, name: str) -> None:
 
 
 def reconcile(pairs: pd.DataFrame, gaps: pd.DataFrame) -> list[dict]:
-    """Checks that no valid interval touches a gap and that every pair is accounted for."""
     valid = pairs[pairs["reason"] == ""]
     touching = 0
     for start, end in zip(gaps["start"], gaps["end"], strict=True):
@@ -70,7 +69,6 @@ def reconcile(pairs: pd.DataFrame, gaps: pd.DataFrame) -> list[dict]:
 
 
 def reconcile_trips(trips: pd.DataFrame, schedule: pd.DataFrame, route: str) -> list[dict]:
-    """Every scheduled trip is delivered, missing or ineligible, exactly once."""
     expected = schedule[schedule["route_id"] == route][["service_date", "static_trip_id"]]
     expected = len(expected.drop_duplicates())
     classified = ["delivered", "likely_relabelled", "missing", "ineligible"]

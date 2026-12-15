@@ -18,7 +18,6 @@ stop_event = threading.Event()
 
 
 def save_snapshot(save_dir: Path, payload: bytes, properties: dict, fetched_at: datetime) -> Path:
-    """Write the raw bytes and append metadata to a daily index."""
     day_dir = save_dir / fetched_at.strftime("%Y/%m/%d")
     day_dir.mkdir(parents=True, exist_ok=True)
     name = f"{fetched_at.strftime('%H%M%S')}_{properties['sha256'][:8]}.pb"

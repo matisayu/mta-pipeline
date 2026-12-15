@@ -10,7 +10,6 @@ LATE_S = 300
 
 
 def adherence_facts(arrivals, route, gaps, window, service_dates) -> pd.DataFrame:
-    """Observed arrivals of the route that matched a scheduled stop."""
     seen = arrivals[
         arrivals["route_id"].eq(route)
         & arrivals["method"].isin(POSITION_METHODS)

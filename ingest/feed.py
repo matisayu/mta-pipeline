@@ -12,7 +12,6 @@ POLLER_VERSION = "0.2.0"
 
 
 def fetch_feed(url: str, timeout: float = 10.0, session: requests.Session | None = None) -> bytes:
-    """Raw feed bytes. Raises on HTTP errors."""
     getter = session.get if session else requests.get
     response = getter(url, timeout=timeout)
     response.raise_for_status()
@@ -20,7 +19,6 @@ def fetch_feed(url: str, timeout: float = 10.0, session: requests.Session | None
 
 
 def summarize_feed(payload: bytes) -> dict:
-    """Header timestamp and entity count."""
     message = gtfs_realtime_pb2.FeedMessage()
     message.ParseFromString(payload)
     return {
@@ -30,7 +28,6 @@ def summarize_feed(payload: bytes) -> dict:
 
 
 def build_properties(payload: bytes, summary: dict, fetched_at: datetime) -> dict:
-    """Per-snapshot metadata."""
     return {
         "feed": FEED_NAME,
         "fetched_at_utc": fetched_at.isoformat(),

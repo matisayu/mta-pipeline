@@ -18,7 +18,6 @@ KEYS = [
 
 
 def segment_facts(arrivals, route, gaps, window, service_dates) -> pd.DataFrame:
-    """Consecutive scheduled stops of a trip, both observed stopped."""
     seen = arrivals[
         arrivals["route_id"].eq(route)
         & arrivals["method"].isin(POSITION_METHODS)
