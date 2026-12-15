@@ -2,6 +2,8 @@
 
 An Azure pipeline that saves the MTA's real-time subway feed and compares actual with scheduled service for the N train. [Case study](docs/case-study.md).
 
+**Live report: [www.mtadashboard.com](https://www.mtadashboard.com)**
+
 ![Power BI report of N train reliability](docs/images/powerbi.png)
 
 Nov 26 to Dec 9, 2026: **1.48 minutes** of extra wait, **92.3%** of scheduled trips run (including likely relabelled ones), **56.6%** of predictions within a minute. These use this project's definitions, not official MTA metrics.
