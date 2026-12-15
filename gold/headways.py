@@ -20,9 +20,20 @@ def capture_gaps(snapshots: pd.DataFrame) -> pd.DataFrame:
     )
 
 
-def exclusion_reasons(pairs: pd.DataFrame, gaps: pd.DataFrame, window: tuple) -> pd.Series:
+def end_of_line(schedule: pd.DataFrame, route: str) -> set:
+    """Platforms where most scheduled calls are a trip's last stop."""
+    rows = schedule[schedule["route_id"] == route]
+    trip = rows.groupby(["service_date", "static_trip_id"])["scheduled_arrival_ts"]
+    share = rows["scheduled_arrival_ts"].eq(trip.transform("max")).groupby(rows["stop_id"]).mean()
+    return set(share[share > 0.5].index)
+
+
+def exclusion_reasons(
+    pairs: pd.DataFrame, gaps: pd.DataFrame, window: tuple, ends: set = frozenset()
+) -> pd.Series:
     """First reason a pair cannot be used, or an empty string."""
     reason = pd.Series("", index=pairs.index)
+    reason[pairs["stop_id"].isin(ends)] = "end_of_line"
     for start, end in zip(gaps["start"], gaps["end"], strict=True):
         overlaps = (pairs["start_ts"] < end) & (pairs["end_ts"] > start)
         reason[overlaps & (reason == "")] = "capture_gap"
@@ -47,7 +58,9 @@ def with_calendar(pairs: pd.DataFrame, service_dates: pd.DataFrame) -> pd.DataFr
     return pairs
 
 
-def actual_pairs(arrivals: pd.DataFrame, route: str, gaps, window, service_dates) -> pd.DataFrame:
+def actual_pairs(
+    arrivals: pd.DataFrame, route: str, gaps, window, service_dates, ends: set = frozenset()
+) -> pd.DataFrame:
     """Consecutive observed arrivals at each platform. Only arrivals seen stopped are used."""
     seen = arrivals[arrivals["route_id"].eq(route) & arrivals["method"].isin(POSITION_METHODS)]
     seen = seen.sort_values(["stop_id", "actual_arrival_ts"])
@@ -67,11 +80,13 @@ def actual_pairs(arrivals: pd.DataFrame, route: str, gaps, window, service_dates
     given = stamped["service_date"] if "service_date" in stamped else fallback
     pairs["service_date"] = given.fillna(fallback)
     pairs["source"] = "actual"
-    pairs["reason"] = exclusion_reasons(pairs, gaps, window)
+    pairs["reason"] = exclusion_reasons(pairs, gaps, window, ends)
     return with_calendar(pairs, service_dates)
 
 
-def scheduled_pairs(schedule: pd.DataFrame, route: str, gaps, window, service_dates):
+def scheduled_pairs(
+    schedule: pd.DataFrame, route: str, gaps, window, service_dates, ends: set = frozenset()
+):
     """Consecutive scheduled arrivals at each platform on each service date."""
     rows = schedule[schedule["route_id"] == route]
     rows = rows.sort_values(["service_date", "stop_id", "scheduled_arrival_ts"])
@@ -87,7 +102,7 @@ def scheduled_pairs(schedule: pd.DataFrame, route: str, gaps, window, service_da
     ).dropna(subset=["start_ts"])
     pairs["headway_s"] = pairs["end_ts"] - pairs["start_ts"]
     pairs["source"] = "scheduled"
-    pairs["reason"] = exclusion_reasons(pairs, gaps, window)
+    pairs["reason"] = exclusion_reasons(pairs, gaps, window, ends)
     return with_calendar(pairs, service_dates)
 
 
