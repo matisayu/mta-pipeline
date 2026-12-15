@@ -21,6 +21,10 @@ These are one week of data with planned service changes on every day, and this p
 
 An import-mode semantic model over `mta.gold`: summary tables joined to station, time of day and service date dimensions, with DAX measures in [`powerbi/measures.dax`](powerbi/measures.dax). Measures were checked date by date against the pandas results.
 
+Over Nov 26 to Dec 9, 2026, the N averaged **1.48 minutes** of extra wait, **92.3%** of scheduled trips ran (including likely relabelled ones) and **56.6%** of predictions were within a minute.
+
+![Power BI report of N train reliability](docs/images/powerbi.png)
+
 ## Architecture
 
 ```mermaid
