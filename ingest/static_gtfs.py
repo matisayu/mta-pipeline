@@ -42,7 +42,6 @@ def content_digest(payload: bytes) -> str:
 
 
 def blob_path(source: str, fetched_at: datetime, digest: str) -> str:
-    """Date folder is the UTC date the version was first seen."""
     if fetched_at.tzinfo is None:
         raise ValueError("fetched_at must be timezone-aware")
     utc = fetched_at.astimezone(UTC)

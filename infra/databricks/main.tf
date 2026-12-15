@@ -1,4 +1,4 @@
-# Workspace and lake access only. Jobs are added once the Spark code exists.
+# Workspace and lake access only.
 
 # lake is read only here
 data "azurerm_storage_account" "lake" {

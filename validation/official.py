@@ -11,7 +11,6 @@ PEAK_BUCKETS = ["morning", "afternoon"]
 
 
 def official_by_period(official: pd.DataFrame, line: str) -> pd.DataFrame:
-    """Passenger weighted Additional Platform Time in minutes, by month and period."""
     rows = official[official["line"] == line].copy()
     rows["num_passengers"] = rows["num_passengers"].astype(float)
     rows["apt"] = rows["additional_platform_time"].astype(float) * rows["num_passengers"]
@@ -23,7 +22,6 @@ def official_by_period(official: pd.DataFrame, line: str) -> pd.DataFrame:
 
 
 def ours_by_period(wait: pd.DataFrame) -> pd.DataFrame:
-    """Weekday morning and afternoon count as peak, everything else as off peak."""
     rows = wait.assign(period=wait["time_bucket"].isin(PEAK_BUCKETS))
     rows["period"] = rows["period"].map({True: "peak", False: "offpeak"})
     rows.loc[rows["day_type"] != "weekday", "period"] = "offpeak"

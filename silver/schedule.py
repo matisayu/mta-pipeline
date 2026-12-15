@@ -101,7 +101,6 @@ def schedule_stop_times(tables: dict, day: str, version: str | None = None) -> p
 
 
 def ambiguous_trips(schedule: pd.DataFrame) -> pd.DataFrame:
-    """Real-time trip ids that map to more than one scheduled trip on a service date."""
     trips = schedule[["service_date", "rt_trip_id", "static_trip_id"]].drop_duplicates()
     counts = trips.groupby(["service_date", "rt_trip_id"])["static_trip_id"].nunique()
     return counts[counts > 1].reset_index(name="candidates")

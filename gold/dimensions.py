@@ -50,7 +50,6 @@ def day_type() -> pd.DataFrame:
 
 
 def service_date(info: pd.DataFrame) -> pd.DataFrame:
-    """One row per service date, with its weekday so reports can sort and group."""
     days = pd.to_datetime(info["service_date"])
     return pd.DataFrame(
         {
