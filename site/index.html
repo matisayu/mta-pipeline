@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>N train reliability</title>
+<meta name="description" content="Actual against scheduled service on the NYC N train, from the MTA's public feeds.">
+<style>
+  body { margin: 0; background: #1c1c1f; color: #e8e6e3; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1200px; margin: 0 auto; padding: 24px 16px; }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  a { color: #b79cf0; }
+  iframe { display: block; width: 100%; aspect-ratio: 600 / 373.5; border: 0; margin: 16px 0; }
+  footer { color: #a8a5a0; font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>NYC N train reliability</h1>
+  <p>How actual service compares with the schedule, built from the MTA's public feeds.
+  <a href="https://github.com/matisayu/mta-pipeline">Code and method</a></p>
+  <iframe title="N train reliability report" src="https://app.powerbi.com/view?r=eyJrIjoiYzQ4ZjViMWUtOGIzNi00MWEyLWExNWYtMTk3MTM3YjlkZGU4IiwidCI6IjVmZjRjYTM3LWU4NjktNGM2MC05NzdlLTAxMWM3ZWZkNzY5MyJ9" allowfullscreen></iframe>
+  <p><a href="https://app.powerbi.com/view?r=eyJrIjoiYzQ4ZjViMWUtOGIzNi00MWEyLWExNWYtMTk3MTM3YjlkZGU4IiwidCI6IjVmZjRjYTM3LWU4NjktNGM2MC05NzdlLTAxMWM3ZWZkNzY5MyJ9">Open the report full screen</a></p>
+  <footer>Azure Functions, Databricks and Power BI. Independent project, not affiliated with the MTA.</footer>
+</main>
+</body>
+</html>

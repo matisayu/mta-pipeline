@@ -46,6 +46,7 @@ flowchart LR
 | `orchestration/` | Airflow DAGs, tested locally |
 | `validation/` | Comparison with published MTA metrics |
 | `infra/` | Terraform |
+| `site/` | Web page hosting the report |
 
 ## Run it
 
