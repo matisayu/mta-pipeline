@@ -23,17 +23,6 @@ flowchart LR
 - **Report:** a Power BI semantic model over gold, with [DAX measures](powerbi/measures.dax).
 - **Operate:** Terraform, GitHub Actions, managed identity, data health checks and [table lineage](docs/lineage.md).
 
-## Design decisions
-
-| Decision | Reason |
-|---|---|
-| No message broker | The feed is polled, and storage is what makes it permanent |
-| Raw, append-only bronze | Everything downstream can be rebuilt |
-| Lake in its own Terraform state, delete locked | Compute can be destroyed without risking data |
-| Match each day to the schedule archived that day | The MTA drops past dates |
-| Skip intervals that overlap capture gaps | A missed snapshot is not a late train |
-| Skip arrivals where trips end | Nobody boards there, and the last arrival is often missed |
-
 ## Layout
 
 | Path | Contents |
