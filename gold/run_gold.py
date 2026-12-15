@@ -7,7 +7,14 @@ from pathlib import Path
 import pandas as pd
 
 from gold import adherence, dimensions, gaps_bunching, predictions, runtimes, service
-from gold.headways import GROUP, actual_pairs, capture_gaps, compare, scheduled_pairs
+from gold.headways import (
+    GROUP,
+    actual_pairs,
+    capture_gaps,
+    compare,
+    end_of_line,
+    scheduled_pairs,
+)
 from gold.quality import capture_quality
 from silver.schedule import station_order
 
@@ -86,10 +93,11 @@ def build(silver_dir: Path, out_dir: Path, route: str = "N") -> dict:
     ok = snapshots[snapshots["status"] == "ok"]
     window = (ok["header_ts"].min(), ok["header_ts"].max())
     gaps = capture_gaps(snapshots)
+    ends = end_of_line(schedule, route)
     pairs = pd.concat(
         [
-            actual_pairs(arrivals, route, gaps, window, service_dates),
-            scheduled_pairs(schedule, route, gaps, window, service_dates),
+            actual_pairs(arrivals, route, gaps, window, service_dates, ends),
+            scheduled_pairs(schedule, route, gaps, window, service_dates, ends),
         ],
         ignore_index=True,
     )

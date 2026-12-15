@@ -8,6 +8,7 @@ from gold.headways import (
     actual_pairs,
     capture_gaps,
     compare,
+    end_of_line,
     expected_wait,
     scheduled_pairs,
 )
@@ -185,3 +186,30 @@ def test_a_bucket_with_few_headways_is_flagged_low_sample():
     )
     result = compare(pd.concat([actual, scheduled], ignore_index=True))
     assert result["low_sample"].all()
+
+
+def test_platforms_where_trips_end_are_excluded():
+    schedule = pd.DataFrame(
+        [
+            {
+                "route_id": "N",
+                "service_date": DAY,
+                "static_trip_id": trip,
+                "stop_id": stop,
+                "scheduled_arrival_ts": epoch(9, minute),
+            }
+            for trip, stop, minute in [
+                ("a", "R03N", 0),
+                ("a", "R01N", 2),
+                ("b", "R03N", 10),
+                ("b", "R01N", 12),
+            ]
+        ]
+    )
+    ends = end_of_line(schedule, "N")
+    assert ends == {"R01N"}
+    pairs = scheduled_pairs(schedule, "N", NO_GAPS, OPEN_WINDOW, DAYS, ends)
+    assert dict(zip(pairs["stop_id"], pairs["reason"], strict=True)) == {
+        "R01N": "end_of_line",
+        "R03N": "",
+    }
